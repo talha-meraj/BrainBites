@@ -80,6 +80,29 @@ export default function App() {
         setRole(newRole);
     };
 
+    // Log out through the backend and clear the authenticated UI state
+    const handleLogout = async () => {
+        try {
+            const response = await fetch(
+                'http://localhost:5000/api/auth/logout',
+                {
+                    method: 'POST',
+                    credentials: 'include'
+                }
+            );
+
+            if (!response.ok) {
+                console.error('Logout request failed.');
+                return;
+            }
+
+            setRole('Guest');
+            setScreen('home');
+        } catch (error) {
+            console.error('Logout error:', error);
+        }
+    };
+
     return (
         <div className={`app ${theme === 'dark' ? 'dark' : ''}`}>
             {/* Skip to Content Link for Keyboard and Screen-Reader Accessibility */}
@@ -103,10 +126,7 @@ export default function App() {
                 setRole={handleRoleChange}
                 theme={theme}
                 toggleTheme={toggleTheme}
-                onLogout={() => {
-                    setRole('Guest');
-                    setScreen('home');
-                }}
+                onLogout={handleLogout}
             />
 
             {/* Main Content View Switcher */}
