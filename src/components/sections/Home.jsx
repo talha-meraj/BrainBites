@@ -217,7 +217,7 @@ export default function Home({ setScreen }) {
                                     <span>{puzzle.meta}</span>
                                     <button
                                         type="button"
-                                        onClick={() => go('game')}
+                                        onClick={() => go('archive')}
                                         aria-label={`Play ${puzzle.title}`}
                                     >
                                         Play →

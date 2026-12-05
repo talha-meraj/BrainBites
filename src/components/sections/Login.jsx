@@ -17,6 +17,7 @@ import styles from './Login.module.css';
 export default function Login({ setScreen, setRole }) {
     // Input fields and error banner state
     const [error, setError] = useState(false);
+    const [forgotNotice, setForgotNotice] = useState(false);
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
 
@@ -28,7 +29,7 @@ export default function Login({ setScreen, setRole }) {
             return;
         }
         setRole('Player');
-        setScreen('dashboard');
+        setScreen('player-dashboard');
     };
 
     // 1-Click Fast Evaluation Switcher Handler
@@ -109,10 +110,20 @@ export default function Login({ setScreen, setRole }) {
                     <label className={styles.rememberMe}>
                         <input type="checkbox" defaultChecked /> Remember me
                     </label>
-                    <button type="button" className={styles.textLink}>
+                    <button
+                        type="button"
+                        className={styles.textLink}
+                        onClick={() => setForgotNotice((prev) => !prev)}
+                    >
                         Forgot password?
                     </button>
                 </div>
+
+                {forgotNotice && (
+                    <p className={styles.formHint} role="status">
+                        Demo mode: use one of the Quick Demo Login buttons below or contact an admin to reset credentials.
+                    </p>
+                )}
 
                 {/* Primary Submit Button */}
                 <Button type="submit">Log in</Button>
@@ -123,19 +134,19 @@ export default function Login({ setScreen, setRole }) {
                     <div className={styles.demoButtonsRow}>
                         <button
                             type="button"
-                            onClick={() => handleDemoLogin('Player', 'dashboard')}
+                            onClick={() => handleDemoLogin('Player', 'player-dashboard')}
                         >
                             Player
                         </button>
                         <button
                             type="button"
-                            onClick={() => handleDemoLogin('Creator', 'creator')}
+                            onClick={() => handleDemoLogin('Creator', 'creator-overview')}
                         >
                             Creator
                         </button>
                         <button
                             type="button"
-                            onClick={() => handleDemoLogin('Administrator', 'admin')}
+                            onClick={() => handleDemoLogin('Administrator', 'admin-overview')}
                         >
                             Admin
                         </button>

@@ -26,12 +26,12 @@ export default function Register({ setScreen, setRole }) {
     // Form Submission & Validation Handler
     const handleSubmit = (e) => {
         e.preventDefault();
-        if (!username || !email || !password || password !== confirmPassword) {
+        if (username.trim().length < 3 || !email.trim() || password.length < 8 || password !== confirmPassword) {
             setErrors(true);
             return;
         }
         setRole('Player');
-        setScreen('dashboard');
+        setScreen('player-dashboard');
     };
 
     return (
@@ -58,7 +58,7 @@ export default function Register({ setScreen, setRole }) {
                 {/* Validation Alert Notification Banner */}
                 {errors && (
                     <div className={styles.alertError}>
-                        <b>3 fields need attention.</b>
+                        <b>Please check the highlighted fields.</b>
                         <span>Review the messages below before registering.</span>
                     </div>
                 )}
@@ -73,7 +73,7 @@ export default function Register({ setScreen, setRole }) {
                             setUsername(e.target.value);
                             setErrors(false);
                         }}
-                        error={errors && !username ? 'Username must be at least 3 characters.' : undefined}
+                        error={errors && username.trim().length < 3 ? 'Username must be at least 3 characters.' : undefined}
                     />
                     <Field
                         label="Email address"
@@ -84,7 +84,7 @@ export default function Register({ setScreen, setRole }) {
                             setEmail(e.target.value);
                             setErrors(false);
                         }}
-                        error={errors && !email ? 'Enter a valid email address.' : undefined}
+                        error={errors && !email.trim() ? 'Enter a valid email address.' : undefined}
                     />
                 </div>
 
@@ -99,7 +99,7 @@ export default function Register({ setScreen, setRole }) {
                             setPassword(e.target.value);
                             setErrors(false);
                         }}
-                        error={errors && !password ? 'Password is required.' : undefined}
+                        error={errors && password.length < 8 ? 'Password must be at least 8 characters.' : undefined}
                     />
                     <Field
                         label="Confirm password"

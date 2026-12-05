@@ -13,7 +13,7 @@ export const DEMO_ACCOUNTS = [
         label: 'Player',
         username: 'player_puzzler',
         name: 'player player',
-        email: 'player@brainnites.local',
+        email: 'player@brainbites.local',
         avatarInitial: 'P',
         description: 'Solve puzzles, track scores, climb leaderboards.'
     },
@@ -32,7 +32,7 @@ export const DEMO_ACCOUNTS = [
         username: 'admin',
         name: 'Admin admin',
         email: 'admin@brainbites.local',
-        avatarIniAial: 'A',
+        avatarInitial: 'A',
         description: 'Moderate puzzles, manage user roles, review reports.'
     }
 ];
