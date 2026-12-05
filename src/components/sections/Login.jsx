@@ -7,34 +7,71 @@ import styles from './Login.module.css';
 /**
  * BrainBites Login View
  * --------------------------------------------
- * Split-screen authentication view with demo accounts:
- * - Left side: branding with large headline
- * - Right Card: Credentials form
+ * Login view connected to the BrainBites authentication API.
  *
  * @param {Function} setScreen - Router dispatcher to switch screens
- * @param {Function} setRole - Role dispatcher to update current simulation
+ * @param {Function} setRole - Updates the authenticated user's role
  */
 export default function Login({ setScreen, setRole }) {
-    // Input fields and error banner state
-    const [error, setError] = useState(false);
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
+    const [error, setError] = useState('');
+    const [loading, setLoading] = useState(false);
 
-    // Manual Form Submission Handler
-    const handleSubmit = (e) => {
+    // Real backend login
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!username || !password) {
-            setError(true);
+
+        setError('');
+
+        if (!username.trim() || !password) {
+            setError('Enter your username or email and password.');
             return;
         }
-        setRole('Player');
-        setScreen('dashboard');
-    };
 
-    // 1-Click Fast Evaluation Switcher Handler
-    const handleDemoLogin = (roleName, targetScreen) => {
-        setRole(roleName);
-        setScreen(targetScreen);
+        try {
+            setLoading(true);
+
+            const response = await fetch(
+                'http://localhost:5000/api/auth/login',
+                {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        usernameOrEmail: username.trim(),
+                        password
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                setError(data.message || 'Unable to sign in.');
+                return;
+            }
+
+            const userRole = data.user.role;
+
+            setRole(userRole);
+
+            // Send each authenticated role to its correct workspace.
+            if (userRole === 'Administrator') {
+                setScreen('admin-overview');
+            } else if (userRole === 'Creator') {
+                setScreen('creator-overview');
+            } else {
+                setScreen('player-dashboard');
+            }
+        } catch (error) {
+            console.error('Login error:', error);
+            setError('Unable to connect to the server.');
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -42,12 +79,16 @@ export default function Login({ setScreen, setRole }) {
             {/* Left Column: Editorial Branding Aside */}
             <div className={styles.authAside}>
                 <Tag tone="accent">WELCOME BACK</Tag>
-                <h1 className={styles.asideTitle}>Your next puzzle is waiting.</h1>
+
+                <h1 className={styles.asideTitle}>
+                    Your next puzzle is waiting.
+                </h1>
+
                 <p className={styles.asideDesc}>
-                    Sign in to continue saved puzzles, protect your streak, and see how you rank.
+                    Sign in to continue saved puzzles, protect your streak,
+                    and see how you rank.
                 </p>
 
-                {/* Tilted Brutalist Box Stamp */}
                 <div className={styles.asideSketch}>
                     BRAIN<br />BITES
                     <span>+ + +</span>
@@ -57,42 +98,51 @@ export default function Login({ setScreen, setRole }) {
             {/* Right Column: Authentication Form Card */}
             <form className={styles.authCard} onSubmit={handleSubmit}>
                 <span className={styles.eyebrow}>PLAYER LOGIN</span>
+
                 <h2>Sign in to BrainBites</h2>
 
-                {/* Tab Switcher: Sign In vs Register */}
+                {/* Sign In / Register Tabs */}
                 <div className={styles.authTabs}>
-                    <button type="button" className={styles.activeTab} aria-current="page">
+                    <button
+                        type="button"
+                        className={styles.activeTab}
+                        aria-current="page"
+                    >
                         Sign in
                     </button>
-                    <button type="button" onClick={() => setScreen('register')}>
+
+                    <button
+                        type="button"
+                        onClick={() => setScreen('register')}
+                    >
                         Register
                     </button>
                 </div>
 
                 <p className={styles.formHint}>
-                    Use the demo accounts below or enter your credentials.
+                    Enter your BrainBites username or email and password.
                 </p>
 
-                {/* Inline Error Notification Banner */}
+                {/* Login Error */}
                 {error && (
                     <div className={styles.alertError}>
                         <b>We couldn't sign you in.</b>
-                        <span>Check your username and password, then try again.</span>
+                        <span>{error}</span>
                     </div>
                 )}
 
-                {/* Username or Email Input */}
+                {/* Username or Email */}
                 <Field
                     label="Username or email"
                     placeholder="e.g. alex.p"
                     value={username}
                     onChange={(e) => {
                         setUsername(e.target.value);
-                        setError(false);
+                        setError('');
                     }}
                 />
 
-                {/* Password Input */}
+                {/* Password */}
                 <Field
                     label="Password"
                     type="password"
@@ -100,52 +150,36 @@ export default function Login({ setScreen, setRole }) {
                     value={password}
                     onChange={(e) => {
                         setPassword(e.target.value);
-                        setError(false);
+                        setError('');
                     }}
                 />
 
-                {/* Form Utilities: Remember Me & Forgot Password */}
+                {/* Form Utilities */}
                 <div className={styles.formBetween}>
                     <label className={styles.rememberMe}>
                         <input type="checkbox" defaultChecked /> Remember me
                     </label>
-                    <button type="button" className={styles.textLink}>
+
+                    <button
+                        type="button"
+                        className={styles.textLink}
+                    >
                         Forgot password?
                     </button>
                 </div>
 
-                {/* Primary Submit Button */}
-                <Button type="submit">Log in</Button>
+                {/* Login Button */}
+                <Button type="submit" disabled={loading}>
+                    {loading ? 'Signing in...' : 'Log in'}
+                </Button>
 
-                {/* 1-Click Fast Evaluation Switcher Row */}
-                <div className={styles.demoLogins}>
-                    <span>QUICK DEMO LOGIN</span>
-                    <div className={styles.demoButtonsRow}>
-                        <button
-                            type="button"
-                            onClick={() => handleDemoLogin('Player', 'dashboard')}
-                        >
-                            Player
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => handleDemoLogin('Creator', 'creator')}
-                        >
-                            Creator
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => handleDemoLogin('Administrator', 'admin')}
-                        >
-                            Admin
-                        </button>
-                    </div>
-                </div>
-
-                {/* Link to Registration View */}
+                {/* Link to Registration */}
                 <p className={styles.authSwitch}>
                     New here?{' '}
-                    <button type="button" onClick={() => setScreen('register')}>
+                    <button
+                        type="button"
+                        onClick={() => setScreen('register')}
+                    >
                         Create an account →
                     </button>
                 </p>
