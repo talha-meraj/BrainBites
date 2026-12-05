@@ -1,20 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Trophy, ArrowRight } from 'lucide-react';
 import styles from './Leaderboard.module.css';
-
-// Demonstration records only. Replace with scores from your backend later.
-const players = [
-    { id: 1, name: 'PuzzlePilot', completed: 142, streak: 28, scores: { overall: 9850, word: 3400, crossword: 3150, heatword: 3300 } },
-    { id: 2, name: 'LexiLogic', completed: 135, streak: 21, scores: { overall: 9470, word: 3550, crossword: 3020, heatword: 2900 } },
-    { id: 3, name: 'BrainWave', completed: 129, streak: 17, scores: { overall: 9120, word: 2950, crossword: 3270, heatword: 2900 } },
-    { id: 4, name: 'GridMaster', completed: 121, streak: 15, scores: { overall: 8840, word: 2670, crossword: 3450, heatword: 2720 } },
-    { id: 5, name: 'WordWizard', completed: 117, streak: 12, scores: { overall: 8510, word: 3620, crossword: 2430, heatword: 2460 } },
-    { id: 6, name: 'MindSprint', completed: 112, streak: 19, scores: { overall: 8230, word: 2810, crossword: 2690, heatword: 2730 } },
-    { id: 7, name: 'ClueHunter', completed: 108, streak: 9, scores: { overall: 7940, word: 2500, crossword: 3100, heatword: 2340 } },
-    { id: 8, name: 'QuickThinker', completed: 103, streak: 8, scores: { overall: 7650, word: 2740, crossword: 2300, heatword: 2610 } },
-    { id: 9, name: 'DailySolver', completed: 98, streak: 11, scores: { overall: 7310, word: 2490, crossword: 2420, heatword: 2400 } },
-    { id: 10, name: 'LetterLover', completed: 94, streak: 7, scores: { overall: 6990, word: 3020, crossword: 1970, heatword: 2000 } },
-];
 
 const categories = [
     { id: 'overall', label: 'Overall' },
@@ -23,12 +9,39 @@ const categories = [
     { id: 'heatword', label: 'Heatword' },
 ];
 
-const formatScore = (score) => score.toLocaleString('en-US');
+const formatScore = (score) => Number(score || 0).toLocaleString('en-US');
 
 /** BrainBites leaderboard screen; navigates using the same dispatcher as Help and Archive. */
 export default function Leaderboard({ setScreen }) {
     const [category, setCategory] = useState('overall');
-    const rankedPlayers = [...players].sort((a, b) => b.scores[category] - a.scores[category] || a.name.localeCompare(b.name));
+    const [rankedPlayers, setRankedPlayers] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+
+    useEffect(() => {
+        let cancelled = false;
+        setLoading(true);
+        setError('');
+
+        fetch(`/api/leaderboard?category=${category}`)
+            .then((res) => {
+                if (!res.ok) throw new Error('Failed to load leaderboard');
+                return res.json();
+            })
+            .then((data) => {
+                if (!cancelled) setRankedPlayers(data.players || []);
+            })
+            .catch((err) => {
+                if (!cancelled) setError(err.message);
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [category]);
 
     return (
         <section className={styles.standardPage}>
@@ -67,7 +80,7 @@ export default function Leaderboard({ setScreen }) {
                         <span className={styles.eyebrow}>ALL PLAYERS</span>
                         <h2 id="rankings-heading">Full rankings</h2>
                     </div>
-                    <span className={styles.demoLabel}>Sample data</span>
+                    <span className={styles.demoLabel}>{loading ? 'Loading...' : error ? 'Offline' : 'Live rankings'}</span>
                 </div>
                 <div className={styles.tableScroll}>
                     <table className={styles.rankingsTable}>

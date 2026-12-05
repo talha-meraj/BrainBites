@@ -1,8 +1,16 @@
+import { useEffect, useState } from 'react';
 import { Star, Trophy, ArrowRight, Grid2X2 } from 'lucide-react';
 import Button from '../common/Button';
 import Tag from '../common/Tag';
 import { puzzles, leaderboard, pastArchives } from '../../data/initialPuzzles';
 import styles from './Home.module.css';
+
+const formatTime = (secs) => {
+    if (!secs && secs !== 0) return '--:--';
+    const m = String(Math.floor(secs / 60)).padStart(2, '0');
+    const s = String(secs % 60).padStart(2, '0');
+    return `${m}:${s}`;
+};
 
 /**
  * BrainBites Home Page and puzzle discovery
@@ -18,6 +26,27 @@ import styles from './Home.module.css';
 export default function Home({ setScreen }) {
     // Navigation helper
     const go = (target) => setScreen(target);
+
+    const [topPlayers, setTopPlayers] = useState(
+        leaderboard.slice(0, 3).map(([rank, player, , time]) => ({ rank, name: player, time }))
+    );
+
+    useEffect(() => {
+        fetch('/api/leaderboard?category=overall&limit=3')
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+                if (data?.players?.length) {
+                    setTopPlayers(
+                        data.players.map((p) => ({
+                            rank: p.rank,
+                            name: p.name,
+                            time: formatTime(p.bestTimeSeconds),
+                        }))
+                    );
+                }
+            })
+            .catch(() => { });
+    }, []);
 
     return (
         <div className={styles.homeContainer}>
@@ -109,14 +138,14 @@ export default function Home({ setScreen }) {
                     <span className={styles.eyebrow}>FASTEST TODAY</span>
                     <h2>Global leaderboard</h2>
                     <ol className={styles.rankingsList}>
-                        {leaderboard.slice(0, 3).map(([rank, player, , time], i) => (
-                            <li key={rank} className={styles.rankingItem}>
-                                <span className={styles.rankNumber}>0{rank}</span>
+                        {topPlayers.map((player, i) => (
+                            <li key={player.rank} className={styles.rankingItem}>
+                                <span className={styles.rankNumber}>0{player.rank}</span>
                                 <span className={`${styles.rankAvatar} ${i === 0 ? styles.first : ''}`}>
-                                    {player.slice(0, 2).toUpperCase()}
+                                    {player.name.slice(0, 2).toUpperCase()}
                                 </span>
-                                <b className={styles.rankPlayerName}>{player}</b>
-                                <time className={styles.rankTime}>{time}</time>
+                                <b className={styles.rankPlayerName}>{player.name}</b>
+                                <time className={styles.rankTime}>{player.time}</time>
                             </li>
                         ))}
                     </ol>

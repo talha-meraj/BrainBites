@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, RotateCcw, Check } from 'lucide-react';
 import styles from './ArchiveGame.module.css';
 
@@ -23,12 +23,52 @@ const scrambleWords = [
 const memorySymbols = ['◆', '●', '▲', '■', '★', '✦'];
 const gameNames = { teaser: 'Daily Brain Teaser', logic: 'Logic Puzzles', memory: 'Memory Match', scramble: 'Word Scramble' };
 
+function useSubmitScore({ puzzleId, finished, guessesUsed = 0 }) {
+    const [scoreNotice, setScoreNotice] = useState('');
+    const startedAt = useRef(Date.now());
+    const submittedRef = useRef(false);
+
+    useEffect(() => {
+        if (!finished || submittedRef.current) return;
+        submittedRef.current = true;
+        const timeSeconds = Math.max(1, Math.round((Date.now() - startedAt.current) / 1000));
+
+        fetch('/api/scores', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                puzzleId,
+                category: 'word',
+                timeSeconds,
+                guessesUsed,
+                completed: true,
+            }),
+        })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+                if (data?.score) {
+                    setScoreNotice(`Saved +${data.score.points} pts · Streak: ${data.stats.currentStreak} day(s)`);
+                }
+            })
+            .catch(() => { });
+    }, [finished, puzzleId, guessesUsed]);
+
+    const resetTracker = () => {
+        startedAt.current = Date.now();
+        submittedRef.current = false;
+        setScoreNotice('');
+    };
+
+    return { scoreNotice, resetTracker };
+}
+
 function QuestionGame({ type }) {
     const items = questions[type];
     const [index, setIndex] = useState(0);
     const [choice, setChoice] = useState(null);
     const [score, setScore] = useState(0);
     const finished = index === items.length;
+    const { scoreNotice, resetTracker } = useSubmitScore({ puzzleId: type, finished, guessesUsed: items.length });
     const question = items[index];
     const submit = (value) => {
         if (choice !== null) return;
@@ -36,9 +76,9 @@ function QuestionGame({ type }) {
         if (value === question.answer) setScore((previous) => previous + 1);
     };
     const next = () => { setIndex((previous) => previous + 1); setChoice(null); };
-    const reset = () => { setIndex(0); setChoice(null); setScore(0); };
+    const reset = () => { setIndex(0); setChoice(null); setScore(0); resetTracker(); };
     return <div className={styles.gamePanel}>
-        {finished ? <div className={styles.result}><h2>Round complete!</h2><p>You answered {score} of {items.length} correctly.</p><button className={styles.primaryButton} onClick={reset}><RotateCcw size={16} /> Play again</button></div> : <>
+        {finished ? <div className={styles.result}><h2>Round complete!</h2><p>You answered {score} of {items.length} correctly.{scoreNotice ? ` (${scoreNotice})` : ''}</p><button className={styles.primaryButton} onClick={reset}><RotateCcw size={16} /> Play again</button></div> : <>
             <div className={styles.meta}>QUESTION {index + 1} OF {items.length} <span>Score: {score}</span></div>
             <h2>{question.question}</h2>
             <div className={styles.choiceGrid}>
@@ -58,22 +98,23 @@ function ScrambleGame() {
     const [solved, setSolved] = useState(0);
     const current = scrambleWords[index];
     const finished = index >= scrambleWords.length;
+    const { scoreNotice, resetTracker } = useSubmitScore({ puzzleId: 'scramble', finished, guessesUsed: scrambleWords.length });
     const correct = !finished && tiles.join('') === current.word;
     const swap = (position) => {
         if (checked && correct) return;
         if (selected === null) { setSelected(position); return; }
-        if (selected !== position) setTiles((previous) => { const next = [...previous]; [next[selected], next[position]] = [next[position], next[selected]]; return next; });
+        if (selected !== position) setTiles((previous) => { const next = [...previous];[next[selected], next[position]] = [next[position], next[selected]]; return next; });
         setSelected(null); setChecked(false);
     };
     const move = (from, to) => {
         if (checked && correct || from === to || from < 0 || to < 0 || from >= tiles.length || to >= tiles.length) return;
-        setTiles((previous) => { const next = [...previous]; [next[from], next[to]] = [next[to], next[from]]; return next; });
+        setTiles((previous) => { const next = [...previous];[next[from], next[to]] = [next[to], next[from]]; return next; });
         setSelected(null); setChecked(false);
     };
     const next = () => { const nextIndex = index + 1; setIndex(nextIndex); if (nextIndex < scrambleWords.length) setTiles(scrambleWords[nextIndex].shuffled.split('')); setChecked(false); setSelected(null); };
-    const reset = () => { setIndex(0); setTiles(scrambleWords[0].shuffled.split('')); setSelected(null); setChecked(false); setSolved(0); };
+    const reset = () => { setIndex(0); setTiles(scrambleWords[0].shuffled.split('')); setSelected(null); setChecked(false); setSolved(0); resetTracker(); };
     return <div className={styles.gamePanel}>
-        {finished ? <div className={styles.result}><h2>All words solved!</h2><p>You completed {solved} of {scrambleWords.length} words.</p><button className={styles.primaryButton} onClick={reset}><RotateCcw size={16} /> Play again</button></div> : <>
+        {finished ? <div className={styles.result}><h2>All words solved!</h2><p>You completed {solved} of {scrambleWords.length} words.{scoreNotice ? ` (${scoreNotice})` : ''}</p><button className={styles.primaryButton} onClick={reset}><RotateCcw size={16} /> Play again</button></div> : <>
             <div className={styles.meta}>WORD {index + 1} OF {scrambleWords.length}</div>
             <h2>Arrange the letters</h2><p className={styles.hint}>Clue: {current.clue}</p>
             <div className={styles.tiles} aria-label="Letter tiles">
@@ -96,6 +137,8 @@ function MemoryGame() {
     const [matched, setMatched] = useState([]);
     const [moves, setMoves] = useState(0);
     const locked = flipped.length === 2;
+    const finished = matched.length === deck.length;
+    const { scoreNotice, resetTracker } = useSubmitScore({ puzzleId: 'memory', finished, guessesUsed: moves });
     useEffect(() => {
         if (!locked) return undefined;
         const [a, b] = flipped;
@@ -108,12 +151,12 @@ function MemoryGame() {
         setFlipped((previous) => [...previous, position]);
         if (flipped.length === 1) setMoves((previous) => previous + 1);
     };
-    const reset = () => { setDeck(buildDeck()); setFlipped([]); setMatched([]); setMoves(0); };
+    const reset = () => { setDeck(buildDeck()); setFlipped([]); setMatched([]); setMoves(0); resetTracker(); };
     return <div className={styles.gamePanel}>
         <div className={styles.meta}>PAIRS {matched.length / 2} / {memorySymbols.length}<span>Moves: {moves}</span></div>
         <h2>Find the matching pairs</h2><p className={styles.hint}>Flip two cards at a time and remember their positions.</p>
         <div className={styles.memoryGrid}>{deck.map((card, position) => { const visible = flipped.includes(position) || matched.includes(position); return <button key={card.id} type="button" className={`${styles.memoryCard} ${visible ? styles.memoryRevealed : ''} ${matched.includes(position) ? styles.memoryMatched : ''}`} onClick={() => flip(position)} aria-label={visible ? `Card ${position + 1}: ${card.symbol}` : `Hidden card ${position + 1}`} aria-pressed={visible} disabled={matched.includes(position)}>{visible ? card.symbol : '?'}</button>; })}</div>
-        {matched.length === deck.length && <div className={styles.feedback} role="status"><Check size={18} /> All pairs found in {moves} moves!</div>}
+        {finished && <div className={styles.feedback} role="status"><Check size={18} /> All pairs found in {moves} moves!{scoreNotice ? ` (${scoreNotice})` : ''}</div>}
         <button className={styles.secondaryButton} onClick={reset}><RotateCcw size={16} /> New game</button>
     </div>;
 }

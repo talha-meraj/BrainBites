@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, RotateCcw } from 'lucide-react';
 import styles from './Heatword.module.css';
 
@@ -35,9 +35,38 @@ export default function Heatword({ setScreen }) {
   const [guess, setGuess] = useState('');
   const [guesses, setGuesses] = useState([]);
   const [message, setMessage] = useState('');
+  const [scoreNotice, setScoreNotice] = useState('');
+  const startedAt = useRef(Date.now());
+  const submittedRef = useRef(false);
+
   const answer = WORDS[round % WORDS.length];
   const won = guesses.some((entry) => entry.word === answer);
   const finished = won || guesses.length >= MAX_GUESSES;
+
+  useEffect(() => {
+    if (!finished || submittedRef.current) return;
+    submittedRef.current = true;
+    const timeSeconds = Math.max(1, Math.round((Date.now() - startedAt.current) / 1000));
+
+    fetch('/api/scores', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        puzzleId: `heatword-round-${round + 1}`,
+        category: 'heatword',
+        timeSeconds,
+        guessesUsed: guesses.length,
+        completed: won,
+      }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.score && won) {
+          setScoreNotice(`Saved +${data.score.points} pts · Streak: ${data.stats.currentStreak} day(s)`);
+        }
+      })
+      .catch(() => { });
+  }, [finished, won, guesses.length, round]);
 
   const submit = () => {
     if (finished) return;
@@ -50,7 +79,9 @@ export default function Heatword({ setScreen }) {
   const erase = () => { if (!finished) setGuess((previous) => previous.slice(0, -1)); };
   const restart = (next = false) => {
     if (next) setRound((previous) => previous + 1);
-    setGuess(''); setGuesses([]); setMessage('');
+    setGuess(''); setGuesses([]); setMessage(''); setScoreNotice('');
+    startedAt.current = Date.now();
+    submittedRef.current = false;
   };
   useEffect(() => {
     const handler = (event) => {
@@ -84,14 +115,14 @@ export default function Heatword({ setScreen }) {
             {row.map(({ letter, color }, colIndex) => <div role="gridcell" key={colIndex} aria-label={`Row ${rowIndex + 1}, letter ${colIndex + 1}: ${letter || 'empty'}${color !== 'empty' ? `, ${color}` : ''}`} className={`${styles.tile} ${styles[color]}`}>{letter}</div>)}
           </div>)}
         </div>
-        <div className={styles.status} role="status">{finished ? won ? `Solved in ${guesses.length} ${guesses.length === 1 ? 'guess' : 'guesses'}!` : `Out of guesses. The word was ${answer}.` : message || `Guess ${guesses.length + 1} of ${MAX_GUESSES}`}</div>
+        <div className={styles.status} role="status">{finished ? won ? `Solved in ${guesses.length} ${guesses.length === 1 ? 'guess' : 'guesses'}!` : `Out of guesses. The word was ${answer}.` : message || `Guess ${guesses.length + 1} of ${MAX_GUESSES}`}{scoreNotice ? ` — ${scoreNotice}` : ''}</div>
         <div className={styles.keyboard} aria-label="On-screen keyboard">
           {KEY_ROWS.map((row) => <div className={styles.keyboardRow} key={row}>
             {[...row].map((letter) => <button key={letter} disabled={finished} type="button" onClick={() => input(letter)} className={`${styles.key} ${keyboardColors[letter] ? styles[keyboardColors[letter]] : ''}`}>{letter}</button>)}
           </div>)}
           <div className={styles.keyboardRow}><button className={styles.wideKey} onClick={submit} disabled={finished}>ENTER</button><button className={styles.wideKey} onClick={erase} disabled={finished}>DELETE</button></div>
         </div>
-        <div className={styles.actions}>{finished ? <button className={styles.primaryButton} onClick={() => restart(true)}>Next puzzle →</button> : <button className={styles.primaryButton} onClick={submit}>Submit guess →</button>}<button className={styles.textButton} onClick={() => restart(false)}><RotateCcw size={15}/> Restart</button></div>
+        <div className={styles.actions}>{finished ? <button className={styles.primaryButton} onClick={() => restart(true)}>Next puzzle →</button> : <button className={styles.primaryButton} onClick={submit}>Submit guess →</button>}<button className={styles.textButton} onClick={() => restart(false)}><RotateCcw size={15} /> Restart</button></div>
       </section>
       <aside className={styles.rulesPanel}><span className={styles.eyebrow}>HOW TO READ THE HEAT</span><h2>Every letter gives a clue</h2><p>Green means an exact match. A diagonal yellow tile means the letter is elsewhere in the word; its other half shows the alphabetical temperature relative to the answer letter at this position. Solid red, purple, or gray tiles show temperature when the letter isn't matched elsewhere.</p>
         <div className={styles.legend}>{[
@@ -101,7 +132,7 @@ export default function Heatword({ setScreen }) {
           ['present-cold', 'A', 'PRESENT + COLD', 'Elsewhere in the word; more than five steps from this position'],
           ['hot', 'B', 'HOT', 'One alphabet step away'],
           ['warm', 'F', 'WARM', 'Two to five alphabet steps away'],
-          ['cold', 'Z', 'COLD', 'More than five steps away']
+          ['cold', 'Z', 'COLD', 'More than five alphabet steps away']
         ].map(([color, letter, label, detail]) => <div className={styles.legendItem} key={color}><span className={`${styles.legendTile} ${styles[color]}`}>{letter}</span><div><strong>{label}</strong><small>{detail}</small></div></div>)}</div>
         <p className={styles.tip}>Example: If the answer letter at this position is A, B is hot and F is warm. The diagonal's yellow half independently indicates that the guessed letter also appears elsewhere in the word.</p>
         <p className={styles.disclaimer}>Frontend demo: the answer rotates through five example words. Guesses don't require a dictionary lookup.</p>
