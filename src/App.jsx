@@ -21,17 +21,48 @@ export default function App() {
         return localStorage.getItem('bb_theme') || 'light';
     });
 
-    // Current active screen route
+    // Current active screen
     const [screen, setScreen] = useState('home');
     const [selectedPuzzle, setSelectedPuzzle] = useState(null);
+
+    // Current authenticated role
+    const [role, setRole] = useState('Guest');
 
     const playArchivedPuzzle = (puzzleId) => {
         setSelectedPuzzle(puzzleId);
         setScreen('archive-game');
     };
 
-    // Current simulation persona
-    const [role, setRole] = useState('Guest');
+    // Restore authenticated session when the application loads
+    useEffect(() => {
+        const restoreSession = async () => {
+            try {
+                const response = await fetch(
+                    'http://localhost:5000/api/auth/me',
+                    {
+                        method: 'GET',
+                        credentials: 'include'
+                    }
+                );
+
+                if (!response.ok) {
+                    setRole('Guest');
+                    return;
+                }
+
+                const data = await response.json();
+
+                if (data.user?.role) {
+                    setRole(data.user.role);
+                }
+            } catch (error) {
+                console.error('Session restore error:', error);
+                setRole('Guest');
+            }
+        };
+
+        restoreSession();
+    }, []);
 
     // Synchronize HTML root data-theme attribute whenever theme changes
     useEffect(() => {
@@ -44,7 +75,7 @@ export default function App() {
         setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
     };
 
-    // Role switching handler
+    // Role update handler
     const handleRoleChange = (newRole) => {
         setRole(newRole);
     };
@@ -80,15 +111,65 @@ export default function App() {
 
             {/* Main Content View Switcher */}
             <main id="main-content" tabIndex={-1}>
-                {screen === 'home' && <Home setScreen={setScreen} />}
-                {screen === 'login' && <Login setScreen={setScreen} setRole={handleRoleChange} />}
-                {screen === 'register' && <Register setScreen={setScreen} setRole={handleRoleChange} />}
-                {screen === 'help' && <Help setScreen={setScreen} />}
-                {screen === 'archive' && <Archive onPlay={playArchivedPuzzle} />}
-                {screen === 'archive-game' && <ArchiveGame key={selectedPuzzle} puzzleId={selectedPuzzle} setScreen={setScreen} />}
-                {screen === 'leaderboard' && <Leaderboard setScreen={setScreen} />}
-                {screen === 'heatword' && <Heatword setScreen={setScreen} />}
-                {(['creator-overview','creator-puzzles','creator-editor','creator-feedback','admin-overview','admin-users','admin-puzzles','admin-audit','player-dashboard'].includes(screen)) && <WorkspaceDemo key={role} screen={screen} setScreen={setScreen} />}
+                {screen === 'home' && (
+                    <Home setScreen={setScreen} />
+                )}
+
+                {screen === 'login' && (
+                    <Login
+                        setScreen={setScreen}
+                        setRole={handleRoleChange}
+                    />
+                )}
+
+                {screen === 'register' && (
+                    <Register
+                        setScreen={setScreen}
+                        setRole={handleRoleChange}
+                    />
+                )}
+
+                {screen === 'help' && (
+                    <Help setScreen={setScreen} />
+                )}
+
+                {screen === 'archive' && (
+                    <Archive onPlay={playArchivedPuzzle} />
+                )}
+
+                {screen === 'archive-game' && (
+                    <ArchiveGame
+                        key={selectedPuzzle}
+                        puzzleId={selectedPuzzle}
+                        setScreen={setScreen}
+                    />
+                )}
+
+                {screen === 'leaderboard' && (
+                    <Leaderboard setScreen={setScreen} />
+                )}
+
+                {screen === 'heatword' && (
+                    <Heatword setScreen={setScreen} />
+                )}
+
+                {[
+                    'creator-overview',
+                    'creator-puzzles',
+                    'creator-editor',
+                    'creator-feedback',
+                    'admin-overview',
+                    'admin-users',
+                    'admin-puzzles',
+                    'admin-audit',
+                    'player-dashboard'
+                ].includes(screen) && (
+                    <WorkspaceDemo
+                        key={role}
+                        screen={screen}
+                        setScreen={setScreen}
+                    />
+                )}
             </main>
 
             {/* Academic Footer */}
