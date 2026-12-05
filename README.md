@@ -35,13 +35,16 @@ Vite proxies `/api` in development and preview. The target defaults to `http://l
 
 ### First administrator
 
-Register the account you control through BrainBites, then run this command from the repository root with the same `MONGODB_URI` as the API.
+1. Start the API and Vite, then use **Register** to create an account you control.
+2. From the repository root, run the command with the same `MONGODB_URI` as the API. Replace the example address with the email you registered.
 
-```bash
-npm run admin:bootstrap -- you@example.com
-```
+   ```bash
+   npm run admin:bootstrap -- you@example.com
+   ```
 
-Use the email you registered. The command promotes that account and keeps its password. It skips promotion if an administrator exists or the command has already provisioned one.
+3. After the command prints `First administrator provisioned.`, sign in with the account's existing password and open **Users** in the administrator workspace to verify access.
+
+Repeat runs leave accounts unchanged once an administrator exists or bootstrap has already succeeded. If the command cannot find an active account, check the registered email and confirm that the command and API use the same database.
 
 ## Production commands
 
