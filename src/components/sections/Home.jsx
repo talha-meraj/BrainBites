@@ -48,6 +48,22 @@ export default function Home({ setScreen }) {
             .catch(() => { });
     }, []);
 
+    const [puzzleList, setPuzzleList] = useState(puzzles);
+
+    useEffect(() => {
+        fetch('/api/puzzles?status=Published')
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+                if (data?.puzzles?.length) {
+                    const featured = data.puzzles.filter((p) =>
+                        ['Word Games', 'Mini Crossword'].includes(p.type)
+                    );
+                    setPuzzleList((featured.length ? featured : data.puzzles).slice(0, 4));
+                }
+            })
+            .catch(() => { });
+    }, []);
+
     return (
         <div className={styles.homeContainer}>
             {/* Prime Daily Feature Section */}
@@ -181,8 +197,8 @@ export default function Home({ setScreen }) {
 
                 {/* Puzzle Cards Grid */}
                 <div className={styles.cardGrid}>
-                    {puzzles.map((puzzle) => (
-                        <article className={styles.puzzleCard} key={puzzle.title}>
+                    {puzzleList.map((puzzle) => (
+                        <article className={styles.puzzleCard} key={puzzle._id || puzzle.title}>
                             {/* Card Glyph Badge */}
                             <div
                                 className={`${styles.puzzleGlyph} ${puzzle.type === 'Word Games' ? styles.glyph0 : styles.glyph1

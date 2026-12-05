@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, RotateCcw, Check } from 'lucide-react';
 import styles from './ArchiveGame.module.css';
 
-const questions = {
+const fallbackQuestions = {
     teaser: [
         { question: 'What comes next: 2, 4, 8, 16, ...?', options: ['18', '24', '32', '36'], answer: 2, explanation: 'Each number doubles.' },
         { question: 'Which item does not belong?', options: ['Triangle', 'Square', 'Circle', 'Cube'], answer: 3, explanation: 'A cube is three-dimensional.' },
@@ -15,12 +15,12 @@ const questions = {
         { question: 'Every red tile is round. This tile is red. Therefore it is round.', answer: true, explanation: 'Yes. The conclusion follows from the given rule.' },
     ],
 };
-const scrambleWords = [
+const fallbackScrambleWords = [
     { word: 'BRAIN', clue: 'The organ used for thinking', shuffled: 'NIRAB' },
     { word: 'LOGIC', clue: 'Reasoning according to rules', shuffled: 'CIGOL' },
     { word: 'PUZZLE', clue: 'A challenge to solve', shuffled: 'ZLPEUZ' },
 ];
-const memorySymbols = ['◆', '●', '▲', '■', '★', '✦'];
+const fallbackMemorySymbols = ['◆', '●', '▲', '■', '★', '✦'];
 const gameNames = { teaser: 'Daily Brain Teaser', logic: 'Logic Puzzles', memory: 'Memory Match', scramble: 'Word Scramble' };
 
 function useSubmitScore({ puzzleId, finished, guessesUsed = 0 }) {
@@ -62,8 +62,7 @@ function useSubmitScore({ puzzleId, finished, guessesUsed = 0 }) {
     return { scoreNotice, resetTracker };
 }
 
-function QuestionGame({ type }) {
-    const items = questions[type];
+function QuestionGame({ type, items }) {
     const [index, setIndex] = useState(0);
     const [choice, setChoice] = useState(null);
     const [score, setScore] = useState(0);
@@ -90,15 +89,15 @@ function QuestionGame({ type }) {
     </div>;
 }
 
-function ScrambleGame() {
+function ScrambleGame({ words }) {
     const [index, setIndex] = useState(0);
-    const [tiles, setTiles] = useState(() => scrambleWords[0].shuffled.split(''));
+    const [tiles, setTiles] = useState(() => words[0].shuffled.split(''));
     const [selected, setSelected] = useState(null);
     const [checked, setChecked] = useState(false);
     const [solved, setSolved] = useState(0);
-    const current = scrambleWords[index];
-    const finished = index >= scrambleWords.length;
-    const { scoreNotice, resetTracker } = useSubmitScore({ puzzleId: 'scramble', finished, guessesUsed: scrambleWords.length });
+    const current = words[index];
+    const finished = index >= words.length;
+    const { scoreNotice, resetTracker } = useSubmitScore({ puzzleId: 'scramble', finished, guessesUsed: words.length });
     const correct = !finished && tiles.join('') === current.word;
     const swap = (position) => {
         if (checked && correct) return;
@@ -111,11 +110,11 @@ function ScrambleGame() {
         setTiles((previous) => { const next = [...previous];[next[from], next[to]] = [next[to], next[from]]; return next; });
         setSelected(null); setChecked(false);
     };
-    const next = () => { const nextIndex = index + 1; setIndex(nextIndex); if (nextIndex < scrambleWords.length) setTiles(scrambleWords[nextIndex].shuffled.split('')); setChecked(false); setSelected(null); };
-    const reset = () => { setIndex(0); setTiles(scrambleWords[0].shuffled.split('')); setSelected(null); setChecked(false); setSolved(0); resetTracker(); };
+    const next = () => { const nextIndex = index + 1; setIndex(nextIndex); if (nextIndex < words.length) setTiles(words[nextIndex].shuffled.split('')); setChecked(false); setSelected(null); };
+    const reset = () => { setIndex(0); setTiles(words[0].shuffled.split('')); setSelected(null); setChecked(false); setSolved(0); resetTracker(); };
     return <div className={styles.gamePanel}>
-        {finished ? <div className={styles.result}><h2>All words solved!</h2><p>You completed {solved} of {scrambleWords.length} words.{scoreNotice ? ` (${scoreNotice})` : ''}</p><button className={styles.primaryButton} onClick={reset}><RotateCcw size={16} /> Play again</button></div> : <>
-            <div className={styles.meta}>WORD {index + 1} OF {scrambleWords.length}</div>
+        {finished ? <div className={styles.result}><h2>All words solved!</h2><p>You completed {solved} of {words.length} words.{scoreNotice ? ` (${scoreNotice})` : ''}</p><button className={styles.primaryButton} onClick={reset}><RotateCcw size={16} /> Play again</button></div> : <>
+            <div className={styles.meta}>WORD {index + 1} OF {words.length}</div>
             <h2>Arrange the letters</h2><p className={styles.hint}>Clue: {current.clue}</p>
             <div className={styles.tiles} aria-label="Letter tiles">
                 {tiles.map((letter, position) => <button key={position} type="button" draggable={!checked || !correct} onDragStart={(event) => event.dataTransfer.setData('text/plain', String(position))} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); move(Number(event.dataTransfer.getData('text/plain')), position); }} aria-label={`Letter ${letter}, position ${position + 1}${selected === position ? ', selected' : ''}`} aria-pressed={selected === position} className={`${styles.tile} ${selected === position ? styles.selectedTile : ''}`} onClick={() => swap(position)}>{letter}</button>)}
@@ -128,11 +127,11 @@ function ScrambleGame() {
     </div>;
 }
 
-function buildDeck() {
-    return [...memorySymbols, ...memorySymbols].map((symbol, index) => ({ id: index, symbol })).sort(() => Math.random() - 0.5);
+function buildDeck(symbols) {
+    return [...symbols, ...symbols].map((symbol, index) => ({ id: index, symbol })).sort(() => Math.random() - 0.5);
 }
-function MemoryGame() {
-    const [deck, setDeck] = useState(buildDeck);
+function MemoryGame({ symbols }) {
+    const [deck, setDeck] = useState(() => buildDeck(symbols));
     const [flipped, setFlipped] = useState([]);
     const [matched, setMatched] = useState([]);
     const [moves, setMoves] = useState(0);
@@ -151,9 +150,9 @@ function MemoryGame() {
         setFlipped((previous) => [...previous, position]);
         if (flipped.length === 1) setMoves((previous) => previous + 1);
     };
-    const reset = () => { setDeck(buildDeck()); setFlipped([]); setMatched([]); setMoves(0); resetTracker(); };
+    const reset = () => { setDeck(buildDeck(symbols)); setFlipped([]); setMatched([]); setMoves(0); resetTracker(); };
     return <div className={styles.gamePanel}>
-        <div className={styles.meta}>PAIRS {matched.length / 2} / {memorySymbols.length}<span>Moves: {moves}</span></div>
+        <div className={styles.meta}>PAIRS {matched.length / 2} / {symbols.length}<span>Moves: {moves}</span></div>
         <h2>Find the matching pairs</h2><p className={styles.hint}>Flip two cards at a time and remember their positions.</p>
         <div className={styles.memoryGrid}>{deck.map((card, position) => { const visible = flipped.includes(position) || matched.includes(position); return <button key={card.id} type="button" className={`${styles.memoryCard} ${visible ? styles.memoryRevealed : ''} ${matched.includes(position) ? styles.memoryMatched : ''}`} onClick={() => flip(position)} aria-label={visible ? `Card ${position + 1}: ${card.symbol}` : `Hidden card ${position + 1}`} aria-pressed={visible} disabled={matched.includes(position)}>{visible ? card.symbol : '?'}</button>; })}</div>
         {finished && <div className={styles.feedback} role="status"><Check size={18} /> All pairs found in {moves} moves!{scoreNotice ? ` (${scoreNotice})` : ''}</div>}
@@ -162,10 +161,44 @@ function MemoryGame() {
 }
 
 export default function ArchiveGame({ puzzleId, setScreen }) {
-    const type = gameNames[puzzleId] ? puzzleId : 'teaser';
+    const initialType = gameNames[puzzleId] ? puzzleId : 'teaser';
+    const [puzzleData, setPuzzleData] = useState(null);
+
+    useEffect(() => {
+        if (!puzzleId) return;
+        fetch(`/api/puzzles/${encodeURIComponent(puzzleId)}`)
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+                if (data?.puzzle) setPuzzleData(data.puzzle);
+            })
+            .catch(() => { });
+    }, [puzzleId]);
+
+    const resolvedType = puzzleData?.slug || puzzleData?.type || initialType;
+    const type = gameNames[resolvedType] ? resolvedType : initialType;
+    const title = puzzleData?.title || gameNames[type];
+
+    const questionItems = puzzleData?.content?.questions?.length
+        ? puzzleData.content.questions
+        : fallbackQuestions[type] || fallbackQuestions.teaser;
+
+    const scrambleItems = puzzleData?.content?.words?.length
+        ? puzzleData.content.words
+        : fallbackScrambleWords;
+
+    const memoryItems = puzzleData?.content?.symbols?.length
+        ? puzzleData.content.symbols
+        : fallbackMemorySymbols;
+
     return <section className={styles.standardPage}>
         <button type="button" className={styles.backButton} onClick={() => setScreen('archive')}><ArrowLeft size={17} /> Back to archive</button>
-        <header className={styles.sectionTitle}><span className={styles.eyebrow}>ARCHIVE / INTERACTIVE DEMO</span><h1>{gameNames[type]}</h1><p>Practice puzzle · Frontend demo · No account required</p></header>
-        {type === 'scramble' ? <ScrambleGame /> : type === 'memory' ? <MemoryGame /> : <QuestionGame type={type} />}
+        <header className={styles.sectionTitle}><span className={styles.eyebrow}>ARCHIVE / PUZZLE</span><h1>{title}</h1><p>Practice puzzle · Playable archive</p></header>
+        {type === 'scramble' ? (
+            <ScrambleGame key={puzzleData?._id || 'fallback-scramble'} words={scrambleItems} />
+        ) : type === 'memory' ? (
+            <MemoryGame key={puzzleData?._id || 'fallback-memory'} symbols={memoryItems} />
+        ) : (
+            <QuestionGame key={puzzleData?._id || type} type={type} items={questionItems} />
+        )}
     </section>;
 }

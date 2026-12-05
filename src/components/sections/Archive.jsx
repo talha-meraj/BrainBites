@@ -1,7 +1,15 @@
+import { useEffect, useState } from 'react';
 import { Puzzle, Search, Brain, CaseUpper } from 'lucide-react';
 import styles from './Archive.module.css';
 
-const archivedPuzzles = [
+const ICONS_BY_TYPE = {
+    teaser: Puzzle,
+    logic: Search,
+    memory: Brain,
+    scramble: CaseUpper,
+};
+
+const fallbackPuzzles = [
     {
         id: 'teaser',
         title: 'Daily Brain Teaser',
@@ -30,9 +38,32 @@ const archivedPuzzles = [
 
 /**
  * Puzzle archive screen.
- * @param {Function} setScreen - Same screen dispatcher used by Help.
+ * @param {Function} onPlay - Opens the selected archive puzzle.
  */
 export default function Archive({ onPlay }) {
+    const [archivedPuzzles, setArchivedPuzzles] = useState(fallbackPuzzles);
+
+    useEffect(() => {
+        fetch('/api/puzzles?status=Published')
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+                if (!data?.puzzles?.length) return;
+                const playable = data.puzzles.filter((p) =>
+                    ['teaser', 'logic', 'memory', 'scramble'].includes(p.slug || p.type)
+                );
+                if (playable.length) {
+                    setArchivedPuzzles(
+                        playable.map((p) => ({
+                            id: p.slug || p._id,
+                            title: p.title,
+                            description: p.description,
+                            icon: ICONS_BY_TYPE[p.slug || p.type] || Puzzle,
+                        }))
+                    );
+                }
+            })
+            .catch(() => { });
+    }, []);
 
     return (
         <section className={styles.standardPage}>
@@ -50,23 +81,23 @@ export default function Archive({ onPlay }) {
                 {archivedPuzzles.map((puzzle) => {
                     const Icon = puzzle.icon;
                     return (
-                    <article className={styles.panel} key={puzzle.title}>
-                        <span className={styles.puzzleIcon} aria-hidden="true">
-                            <Icon size={28} strokeWidth={1.7} />
-                        </span>
-                        <h2>{puzzle.title}</h2>
-                        <p className={styles.puzzleDescription}>{puzzle.description}</p>
-                        <div className={styles.buttonRow}>
-                            <button
-                                className={styles.actionButton}
-                                type="button"
-                                onClick={() => onPlay(puzzle.id)}
-                                aria-label={`Play ${puzzle.title}`}
-                            >
-                                Play puzzle <span aria-hidden="true">→</span>
-                            </button>
-                        </div>
-                    </article>
+                        <article className={styles.panel} key={puzzle.id}>
+                            <span className={styles.puzzleIcon} aria-hidden="true">
+                                <Icon size={28} strokeWidth={1.7} />
+                            </span>
+                            <h2>{puzzle.title}</h2>
+                            <p className={styles.puzzleDescription}>{puzzle.description}</p>
+                            <div className={styles.buttonRow}>
+                                <button
+                                    className={styles.actionButton}
+                                    type="button"
+                                    onClick={() => onPlay(puzzle.id)}
+                                    aria-label={`Play ${puzzle.title}`}
+                                >
+                                    Play puzzle <span aria-hidden="true">→</span>
+                                </button>
+                            </div>
+                        </article>
                     );
                 })}
             </div>

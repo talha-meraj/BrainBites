@@ -3,47 +3,31 @@ import { ArrowLeft, HelpCircle, RotateCcw } from 'lucide-react';
 import Modal from '../common/Modal';
 import styles from './Heatword.module.css';
 
-const WORDS = ['BRAIN', 'PLANT', 'CLOUD', 'STONE', 'LIGHT'];
 const KEY_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
-const MAX_GUESSES = 3;
-const alphabetDistance = (a, b) => Math.abs(a.charCodeAt(0) - b.charCodeAt(0));
-
-// Wordle duplicate-letter accounting is applied before the extra heat hints.
-export function gradeGuess(guess, answer) {
-  const result = Array(5).fill(null);
-  const remaining = {};
-  for (let i = 0; i < 5; i++) {
-    if (guess[i] === answer[i]) result[i] = 'exact';
-    else remaining[answer[i]] = (remaining[answer[i]] || 0) + 1;
-  }
-  for (let i = 0; i < 5; i++) {
-    if (result[i]) continue;
-    if (remaining[guess[i]] > 0) {
-      const distance = alphabetDistance(guess[i], answer[i]);
-      const temperature = distance === 1 ? 'hot' : distance <= 5 ? 'warm' : 'cold';
-      result[i] = `present-${temperature}`;
-      remaining[guess[i]]--;
-    } else {
-      const distance = alphabetDistance(guess[i], answer[i]);
-      result[i] = distance === 1 ? 'hot' : distance <= 5 ? 'warm' : 'cold';
-    }
-  }
-  return result;
-}
 
 export default function Heatword({ setScreen }) {
   const [round, setRound] = useState(0);
+  const [maxGuesses, setMaxGuesses] = useState(3);
   const [guess, setGuess] = useState('');
   const [guesses, setGuesses] = useState([]);
+  const [won, setWon] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const [revealedAnswer, setRevealedAnswer] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
   const [scoreNotice, setScoreNotice] = useState('');
   const [showHelp, setShowHelp] = useState(false);
   const startedAt = useRef(Date.now());
   const submittedRef = useRef(false);
 
-  const answer = WORDS[round % WORDS.length];
-  const won = guesses.some((entry) => entry.word === answer);
-  const finished = won || guesses.length >= MAX_GUESSES;
+  useEffect(() => {
+    fetch(`/api/heatword/daily?round=${round}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.maxGuesses) setMaxGuesses(data.maxGuesses);
+      })
+      .catch(() => { });
+  }, [round]);
 
   useEffect(() => {
     if (!finished || submittedRef.current) return;
@@ -70,21 +54,65 @@ export default function Heatword({ setScreen }) {
       .catch(() => { });
   }, [finished, won, guesses.length, round]);
 
-  const submit = () => {
-    if (finished) return;
-    if (guess.length !== 5) { setMessage('Enter five letters to submit your guess.'); return; }
-    setGuesses((previous) => [...previous, { word: guess, colors: gradeGuess(guess, answer) }]);
-    setGuess('');
-    setMessage('');
+  const submit = async () => {
+    if (finished || submitting) return;
+    if (guess.length !== 5) {
+      setMessage('Enter five letters to submit your guess.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/heatword/guess', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          guess,
+          attemptNumber: guesses.length + 1,
+          round,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMessage(data.error || 'Could not submit guess.');
+        return;
+      }
+
+      setGuesses((previous) => [...previous, { word: data.guess, colors: data.colors }]);
+      setGuess('');
+      setMessage('');
+      if (data.won) setWon(true);
+      if (data.finished) setFinished(true);
+      if (data.answer) setRevealedAnswer(data.answer);
+    } catch {
+      setMessage('Unable to reach server.');
+    } finally {
+      setSubmitting(false);
+    }
   };
-  const input = (letter) => { if (!finished) { setGuess((previous) => (previous + letter).slice(0, 5)); setMessage(''); } };
-  const erase = () => { if (!finished) setGuess((previous) => previous.slice(0, -1)); };
+
+  const input = (letter) => {
+    if (!finished && !submitting) {
+      setGuess((previous) => (previous + letter).slice(0, 5));
+      setMessage('');
+    }
+  };
+  const erase = () => {
+    if (!finished && !submitting) setGuess((previous) => previous.slice(0, -1));
+  };
   const restart = (next = false) => {
     if (next) setRound((previous) => previous + 1);
-    setGuess(''); setGuesses([]); setMessage(''); setScoreNotice('');
+    setGuess('');
+    setGuesses([]);
+    setWon(false);
+    setFinished(false);
+    setRevealedAnswer('');
+    setMessage('');
+    setScoreNotice('');
     startedAt.current = Date.now();
     submittedRef.current = false;
   };
+
   useEffect(() => {
     const handler = (event) => {
       if (showHelp || event.altKey || event.ctrlKey || event.metaKey || ['INPUT', 'TEXTAREA'].includes(event.target?.tagName)) return;
@@ -95,15 +123,17 @@ export default function Heatword({ setScreen }) {
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   });
+
   const keyboardColors = {};
   const priority = { cold: 0, warm: 1, hot: 2, 'present-cold': 3, 'present-warm': 4, 'present-hot': 5, exact: 6 };
   guesses.forEach(({ word, colors }) => [...word].forEach((letter, index) => {
     const color = colors[index];
     if (!keyboardColors[letter] || priority[color] > priority[keyboardColors[letter]]) keyboardColors[letter] = color;
   }));
+
   const rows = [...guesses.map((entry) => [...entry.word].map((letter, i) => ({ letter, color: entry.colors[i] })))];
-  if (!finished && rows.length < MAX_GUESSES) rows.push(Array.from({ length: 5 }, (_, i) => ({ letter: guess[i] || '', color: 'empty' })));
-  while (rows.length < MAX_GUESSES) rows.push(Array.from({ length: 5 }, () => ({ letter: '', color: 'empty' })));
+  if (!finished && rows.length < maxGuesses) rows.push(Array.from({ length: 5 }, (_, i) => ({ letter: guess[i] || '', color: 'empty' })));
+  while (rows.length < maxGuesses) rows.push(Array.from({ length: 5 }, () => ({ letter: '', color: 'empty' })));
 
   return <section className={styles.standardPage}>
     <header className={styles.sectionTitle}>
@@ -120,14 +150,14 @@ export default function Heatword({ setScreen }) {
             {row.map(({ letter, color }, colIndex) => <div role="gridcell" key={colIndex} aria-label={`Row ${rowIndex + 1}, letter ${colIndex + 1}: ${letter || 'empty'}${color !== 'empty' ? `, ${color}` : ''}`} className={`${styles.tile} ${styles[color]}`}>{letter}</div>)}
           </div>)}
         </div>
-        <div className={styles.status} role="status">{finished ? won ? `Solved in ${guesses.length} ${guesses.length === 1 ? 'guess' : 'guesses'}!` : `Out of guesses. The word was ${answer}.` : message || `Guess ${guesses.length + 1} of ${MAX_GUESSES}`}{scoreNotice ? ` — ${scoreNotice}` : ''}</div>
+        <div className={styles.status} role="status">{finished ? won ? `Solved in ${guesses.length} ${guesses.length === 1 ? 'guess' : 'guesses'}!` : `Out of guesses. The word was ${revealedAnswer}.` : message || `Guess ${guesses.length + 1} of ${maxGuesses}`}{scoreNotice ? ` — ${scoreNotice}` : ''}</div>
         <div className={styles.keyboard} aria-label="On-screen keyboard">
           {KEY_ROWS.map((row) => <div className={styles.keyboardRow} key={row}>
-            {[...row].map((letter) => <button key={letter} disabled={finished} type="button" onClick={() => input(letter)} className={`${styles.key} ${keyboardColors[letter] ? styles[keyboardColors[letter]] : ''}`}>{letter}</button>)}
+            {[...row].map((letter) => <button key={letter} disabled={finished || submitting} type="button" onClick={() => input(letter)} className={`${styles.key} ${keyboardColors[letter] ? styles[keyboardColors[letter]] : ''}`}>{letter}</button>)}
           </div>)}
-          <div className={styles.keyboardRow}><button className={styles.wideKey} onClick={submit} disabled={finished}>ENTER</button><button className={styles.wideKey} onClick={erase} disabled={finished}>DELETE</button></div>
+          <div className={styles.keyboardRow}><button className={styles.wideKey} onClick={submit} disabled={finished || submitting}>ENTER</button><button className={styles.wideKey} onClick={erase} disabled={finished || submitting}>DELETE</button></div>
         </div>
-        <div className={styles.actions}>{finished ? <button className={styles.primaryButton} onClick={() => restart(true)}>Next puzzle →</button> : <button className={styles.primaryButton} onClick={submit}>Submit guess →</button>}<button className={styles.textButton} onClick={() => restart(false)}><RotateCcw size={15} /> Restart</button></div>
+        <div className={styles.actions}>{finished ? <button className={styles.primaryButton} onClick={() => restart(true)}>Next puzzle →</button> : <button className={styles.primaryButton} onClick={submit} disabled={submitting}>Submit guess →</button>}<button className={styles.textButton} onClick={() => restart(false)}><RotateCcw size={15} /> Restart</button></div>
       </section>
     </div>
 
@@ -144,7 +174,6 @@ export default function Heatword({ setScreen }) {
           ['cold', 'Z', 'COLD', 'More than five alphabet steps away']
         ].map(([color, letter, label, detail]) => <div className={styles.legendItem} key={color}><span className={`${styles.legendTile} ${styles[color]}`}>{letter}</span><div><strong>{label}</strong><small>{detail}</small></div></div>)}</div>
         <p className={styles.tip}>Example: If the answer letter at this position is A, B is hot and F is warm. The diagonal's yellow half independently indicates that the guessed letter also appears elsewhere in the word.</p>
-        <p className={styles.disclaimer}>Frontend demo: the answer rotates through five example words. Guesses don't require a dictionary lookup.</p>
       </div>
     </Modal>
   </section>;
