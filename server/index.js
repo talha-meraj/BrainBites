@@ -8,6 +8,7 @@ import dashboardRouter from './routes/dashboard.js';
 import auditRouter from './routes/audit.js';
 import puzzlesRouter from './routes/puzzles.js';
 import heatwordRouter from './routes/heatword.js';
+import feedbackRouter from './routes/feedback.js';
 
 dotenv.config();
 
@@ -22,6 +23,7 @@ app.use('/api/dashboard', dashboardRouter);
 app.use('/api/admin/audit', auditRouter);
 app.use('/api/puzzles', puzzlesRouter);
 app.use('/api/heatword', heatwordRouter);
+app.use('/api/feedback', feedbackRouter);
 
 app.get('/api/health', (req, res) => {
     res.json({
