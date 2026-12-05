@@ -25,6 +25,10 @@ const feedbackSchema = new mongoose.Schema(
             type: Boolean,
             default: false,
         },
+        owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
+        author: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        decision: { type: String, maxlength: 1000 },
+        reviewedAt: Date,
     },
     { timestamps: true }
 );

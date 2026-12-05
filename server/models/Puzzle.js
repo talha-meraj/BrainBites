@@ -41,6 +41,12 @@ const puzzleSchema = new mongoose.Schema(
             default: '',
             trim: true,
         },
+        answer: { type: String, maxlength: 1000, select: false },
+        owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        blocked: { type: Boolean, default: false },
+        moderationReason: String,
+        moderatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        moderatedAt: Date,
         status: {
             type: String,
             enum: ['Draft', 'Published'],

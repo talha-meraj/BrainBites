@@ -1,3 +1,4 @@
+import apiFetch from '../../api';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, RotateCcw, Check } from 'lucide-react';
 import styles from './ArchiveGame.module.css';
@@ -33,7 +34,7 @@ function useSubmitScore({ puzzleId, finished, guessesUsed = 0 }) {
         submittedRef.current = true;
         const timeSeconds = Math.max(1, Math.round((Date.now() - startedAt.current) / 1000));
 
-        fetch('/api/scores', {
+        apiFetch('/scores', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -166,7 +167,7 @@ export default function ArchiveGame({ puzzleId, setScreen }) {
 
     useEffect(() => {
         if (!puzzleId) return;
-        fetch(`/api/puzzles/${encodeURIComponent(puzzleId)}`)
+        apiFetch(`/puzzles/${encodeURIComponent(puzzleId)}`)
             .then((res) => (res.ok ? res.json() : null))
             .then((data) => {
                 if (data?.puzzle) setPuzzleData(data.puzzle);

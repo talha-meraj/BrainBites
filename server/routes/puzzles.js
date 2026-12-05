@@ -5,31 +5,25 @@ import { requireAuth, requireRole } from '../middleware/authStub.js';
 
 const router = express.Router();
 
-const isStaffRole = (role) => ['Creator', 'Administrator'].includes(role);
-
 /**
  * GET /api/puzzles
  * Query params: ?status=Published|Draft|All, ?type=..., ?search=...
- * Public/Player callers only see Published puzzles; Creator/Administrator can filter Drafts too.
+ * Public catalog of released puzzles. Staff can manage drafts in the workspace.
  */
 router.get('/', async (req, res) => {
     try {
-        const { status, type, search } = req.query;
-        const role = req.header('x-demo-role') || 'Guest';
-        const filter = {};
-
-        if (!isStaffRole(role)) {
-            filter.status = 'Published';
-        } else if (status && status !== 'All') {
-            filter.status = status;
-        }
+        const { type, search } = req.query;
+        const filter = { status: 'Published', blocked: { $ne: true } };
 
         if (type && type !== 'All') {
             filter.type = type;
         }
 
-        if (search && search.trim()) {
-            const regex = new RegExp(search.trim(), 'i');
+        if (search !== undefined && typeof search !== 'string') {
+            return res.status(400).json({ error: 'Search must be a single text value.' });
+        }
+        if (search?.trim()) {
+            const regex = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
             filter.$or = [{ title: regex }, { description: regex }];
         }
 
@@ -47,15 +41,10 @@ router.get('/', async (req, res) => {
 router.get('/:id', async (req, res) => {
     try {
         const { id } = req.params;
-        const role = req.header('x-demo-role') || 'Guest';
         const query = mongoose.isValidObjectId(id) ? { _id: id } : { slug: id };
 
-        const puzzle = await Puzzle.findOne(query).lean();
+        const puzzle = await Puzzle.findOne({ ...query, status: 'Published', blocked: { $ne: true } }).lean();
         if (!puzzle) {
-            return res.status(404).json({ error: 'Puzzle not found.' });
-        }
-
-        if (puzzle.status !== 'Published' && !isStaffRole(role)) {
             return res.status(404).json({ error: 'Puzzle not found.' });
         }
 
@@ -85,6 +74,7 @@ router.post('/', requireAuth, requireRole('Creator', 'Administrator'), async (re
             description: description?.trim() || '',
             status: 'Draft',
             creatorId: req.user.id,
+            owner: req.user.id,
             content: content || {},
         });
 
@@ -113,6 +103,9 @@ router.patch('/:id', requireAuth, requireRole('Creator', 'Administrator'), async
         if (req.user.role !== 'Administrator' && puzzle.creatorId !== req.user.id) {
             return res.status(403).json({ error: 'Forbidden: you can only edit your own puzzles.' });
         }
+        if (puzzle.status !== 'Draft') {
+            return res.status(409).json({ error: 'Unpublish the puzzle before editing it.' });
+        }
 
         const allowedFields = ['title', 'type', 'level', 'meta', 'description', 'content'];
         for (const field of allowedFields) {
@@ -139,19 +132,22 @@ router.patch('/:id/status', requireAuth, requireRole('Creator', 'Administrator')
             return res.status(400).json({ error: 'Invalid puzzle ID.' });
         }
 
-        const puzzle = await Puzzle.findById(id);
+        const ownership = req.user.role === 'Administrator' ? {} : { creatorId: req.user.id };
+        const puzzle = await Puzzle.findOne({ _id: id, ...ownership });
         if (!puzzle) {
             return res.status(404).json({ error: 'Puzzle not found.' });
         }
 
-        const nextStatus = req.body.status || (puzzle.status === 'Draft' ? 'Published' : 'Draft');
+        const nextStatus = req.body?.status || (puzzle.status === 'Draft' ? 'Published' : 'Draft');
         if (!['Draft', 'Published'].includes(nextStatus)) {
             return res.status(400).json({ error: 'Status must be Draft or Published.' });
         }
 
-        puzzle.status = nextStatus;
-        await puzzle.save();
-        res.json({ puzzle });
+        const filter = { _id: id, ...ownership };
+        if (nextStatus === 'Published') filter.blocked = { $ne: true };
+        const updated = await Puzzle.findOneAndUpdate(filter, { $set: { status: nextStatus } }, { returnDocument: 'after' });
+        if (!updated) return res.status(409).json({ error: 'Clear the moderation hold before publishing.' });
+        res.json({ puzzle: updated });
     } catch (err) {
         res.status(400).json({ error: err.message });
     }

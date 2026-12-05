@@ -1,3 +1,4 @@
+import apiFetch from '../../api';
 import { useEffect, useState } from 'react';
 import { Puzzle, Search, Brain, CaseUpper } from 'lucide-react';
 import styles from './Archive.module.css';
@@ -44,7 +45,7 @@ export default function Archive({ onPlay }) {
     const [archivedPuzzles, setArchivedPuzzles] = useState(fallbackPuzzles);
 
     useEffect(() => {
-        fetch('/api/puzzles?status=Published')
+        apiFetch('/puzzles?status=Published')
             .then((res) => (res.ok ? res.json() : null))
             .then((data) => {
                 if (!data?.puzzles?.length) return;

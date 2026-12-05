@@ -325,3 +325,29 @@
    height: 38px;
    box-sizing: border-box
 }
+
+/* Alphabet reference above the guessing board. Scroll horizontally on narrow screens. */
+.alphabetReference{width:100%;max-width:100%;margin-bottom:22px;text-align:center;min-width:0}
+.alphabetLabel{display:block;margin-bottom:9px;font:700 .64rem var(--mono);letter-spacing:.12em;color:var(--muted)}
+.alphabetScroll{width:100%;overflow-x:auto;overscroll-behavior-x:contain;padding:0 0 9px;scrollbar-width:thin}
+.alphabetScroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.alphabetGrid{display:grid;grid-template-columns:repeat(26,26px);gap:3px;width:max-content;margin:0 auto}
+.alphabetLetter{display:grid;place-items:center;width:26px;height:32px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:700 .76rem var(--mono)}
+.alphabetHint{display:block;margin-top:5px;color:var(--muted);font-size:.72rem;line-height:1.4}
+
+/* Interactive alphabet: keep native touch scrolling, with a fading accent indicator. */
+.alphabetArea{position:relative;width:100%;min-width:0}
+.alphabetScroll{padding-bottom:13px;scrollbar-width:none;-ms-overflow-style:none}
+.alphabetScroll::-webkit-scrollbar{display:none}
+.alphabetLetter{appearance:none;border-radius:2px;cursor:pointer;flex-shrink:0;transition:background-color .28s ease,color .28s ease,border-color .28s ease,box-shadow .28s ease;touch-action:pan-x;user-select:none;-webkit-tap-highlight-color:transparent}
+.alphabetLetter:hover{border-color:var(--ink)}
+.alphabetLetter:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.alphabetSelected{background:#4f8158!important;color:#fff!important;border-color:#4f8158!important}
+.alphabetHot{background:#e95d3f!important;color:#fff!important;border-color:#e95d3f!important}
+.alphabetWarm{background:#7652a8!important;color:#fff!important;border-color:#7652a8!important}
+.alphabetTrack{position:absolute;bottom:0;left:0;right:0;height:12px;border-radius:99px;background:color-mix(in srgb,var(--ink) 13%,transparent);background-clip:content-box;padding-block:3px;opacity:0;pointer-events:auto;touch-action:none;cursor:pointer;transition:opacity .45s ease}
+.alphabetTrackVisible{opacity:1}
+.alphabetTrack:hover,.alphabetTrack:focus-visible{opacity:1}
+.alphabetTrack:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.alphabetThumb{position:absolute;top:3px;height:6px;background:var(--accent,#ffe45c);border-radius:99px;transition:left .08s linear}
+@media(prefers-reduced-motion:reduce){.alphabetLetter,.alphabetTrack,.alphabetThumb{transition:none}}

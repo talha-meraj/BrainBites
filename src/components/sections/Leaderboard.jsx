@@ -1,3 +1,4 @@
+import apiFetch from '../../api';
 import { useEffect, useState } from 'react';
 import { Trophy, ArrowRight } from 'lucide-react';
 import styles from './Leaderboard.module.css';
@@ -23,7 +24,7 @@ export default function Leaderboard({ setScreen }) {
         setLoading(true);
         setError('');
 
-        fetch(`/api/leaderboard?category=${category}`)
+        apiFetch(`/leaderboard?category=${category}`)
             .then((res) => {
                 if (!res.ok) throw new Error('Failed to load leaderboard');
                 return res.json();

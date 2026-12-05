@@ -1,15 +1,26 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import apiFetch from './api';
 import Navbar from './components/layout/Navbar';
 import Footer from './components/layout/Footer';
 import Home from './components/sections/Home';
 import Login from './components/sections/Login';
 import Register from './components/sections/Register';
+import PasswordRecovery from './components/sections/PasswordRecovery';
 import Help from './components/sections/Help';
 import Archive from './components/sections/Archive';
 import Leaderboard from './components/sections/Leaderboard';
 import ArchiveGame from './components/sections/ArchiveGame';
 import Heatword from './components/sections/Heatword';
 import WorkspaceDemo from './components/sections/WorkspaceDemo';
+
+const workspaces = {
+    Administrator: ['admin-overview', 'admin-users', 'admin-puzzles', 'admin-audit'],
+    Creator: ['creator-overview', 'creator-puzzles', 'creator-editor', 'creator-feedback'],
+    Player: ['player-dashboard'],
+    Guest: []
+};
+const workspaceScreens = new Set(Object.values(workspaces).flat());
+const resetTokenFromLocation = () => new URLSearchParams(window.location.hash.slice(1)).get('reset') || '';
 
 /**
  * BrainBites Root Application Component
@@ -21,17 +32,91 @@ export default function App() {
         return localStorage.getItem('bb_theme') || 'light';
     });
 
-    // Current active screen route
-    const [screen, setScreen] = useState('home');
+    // Current active screen
+    const [resetToken, setResetToken] = useState(resetTokenFromLocation);
+    const [screen, setScreen] = useState(resetToken ? 'password-recovery' : 'home');
+    const [accountNotice, setAccountNotice] = useState('');
     const [selectedPuzzle, setSelectedPuzzle] = useState(null);
+
+    const [session, setSession] = useState(null);
+    const [logoutError, setLogoutError] = useState('');
+    const sessionCheck = useRef(null);
+    const user = session?.user;
+    const signedIn = Boolean(user);
+    const allowedWorkspace = workspaces[user?.role] ?? [];
+    const currentScreen = workspaceScreens.has(screen) && !allowedWorkspace.includes(screen)
+        ? allowedWorkspace[0] ?? 'home'
+        : screen;
+
+    useEffect(() => {
+        if (currentScreen !== screen) setScreen(currentScreen);
+    }, [currentScreen, screen]);
+
+    useEffect(() => {
+        const openResetLink = () => {
+            const token = resetTokenFromLocation();
+            setResetToken(token);
+            if (token) setScreen('password-recovery');
+        };
+        window.addEventListener('hashchange', openResetLink);
+        return () => window.removeEventListener('hashchange', openResetLink);
+    }, []);
 
     const playArchivedPuzzle = (puzzleId) => {
         setSelectedPuzzle(puzzleId);
         setScreen('archive-game');
     };
 
-    // Current simulation persona
-    const [role, setRole] = useState('Guest');
+    const refreshSession = useCallback(async () => {
+        sessionCheck.current?.abort();
+        const controller = new AbortController();
+        sessionCheck.current = controller;
+
+        try {
+            const response = await apiFetch('/auth/me', { signal: controller.signal, cache: 'no-store' });
+            if (response.status === 401 || response.status === 403) {
+                if (!controller.signal.aborted) setSession(null);
+            } else if (response.ok) {
+                const data = await response.json();
+                if (!controller.signal.aborted) setSession(data);
+            }
+        } catch (error) {
+            if (!controller.signal.aborted) console.error('Session refresh error:', error);
+        } finally {
+            if (sessionCheck.current === controller) sessionCheck.current = null;
+        }
+    }, []);
+
+    useEffect(() => {
+        const refreshWhenVisible = () => {
+            if (!document.hidden) refreshSession();
+        };
+        refreshSession();
+        window.addEventListener('focus', refreshWhenVisible);
+        document.addEventListener('visibilitychange', refreshWhenVisible);
+        return () => {
+            window.removeEventListener('focus', refreshWhenVisible);
+            document.removeEventListener('visibilitychange', refreshWhenVisible);
+            sessionCheck.current?.abort();
+        };
+    }, [refreshSession]);
+
+    useEffect(() => {
+        if (!signedIn) return;
+        const timer = window.setInterval(() => {
+            if (!document.hidden) refreshSession();
+        }, 30_000);
+        return () => window.clearInterval(timer);
+    }, [signedIn, refreshSession]);
+
+    const expiresAt = session?.expiresAt;
+    useEffect(() => {
+        if (!expiresAt) return;
+        const remaining = Date.parse(expiresAt) - Date.now();
+        if (remaining > 2_147_483_647) return;
+        const timer = window.setTimeout(refreshSession, Math.max(0, remaining));
+        return () => window.clearTimeout(timer);
+    }, [expiresAt, refreshSession]);
 
     // Synchronize HTML root data-theme attribute whenever theme changes
     useEffect(() => {
@@ -44,9 +129,40 @@ export default function App() {
         setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
     };
 
-    // Role switching handler
-    const handleRoleChange = (newRole) => {
-        setRole(newRole);
+    const handleLogin = (newSession) => {
+        sessionCheck.current?.abort();
+        setLogoutError('');
+        setAccountNotice('');
+        setSession(newSession);
+        setScreen(workspaces[newSession.user.role]?.[0] ?? 'home');
+    };
+
+    const exitPasswordRecovery = (notice = '') => {
+        if (resetToken) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        setResetToken('');
+        setAccountNotice(notice);
+        if (notice) refreshSession();
+        setScreen('login');
+    };
+
+    // Log out through the backend and clear the authenticated UI state
+    const handleLogout = async () => {
+        setLogoutError('');
+        try {
+            const response = await apiFetch('/auth/logout', { method: 'POST' });
+
+            if (!response.ok) {
+                setLogoutError('Unable to log out. Please try again.');
+                return;
+            }
+
+            sessionCheck.current?.abort();
+            setSession(null);
+            setScreen('home');
+        } catch (error) {
+            console.error('Logout error:', error);
+            setLogoutError('Unable to log out. Please try again.');
+        }
     };
 
     return (
@@ -66,29 +182,72 @@ export default function App() {
 
             {/* Two-Tier Sticky Navigation Header */}
             <Navbar
-                currentScreen={screen}
+                currentScreen={currentScreen}
                 setScreen={setScreen}
-                role={role}
-                setRole={handleRoleChange}
+                user={user}
                 theme={theme}
                 toggleTheme={toggleTheme}
-                onLogout={() => {
-                    setRole('Guest');
-                    setScreen('home');
-                }}
+                onLogout={handleLogout}
+                onOpenWorkspace={() => setScreen(allowedWorkspace[0] ?? 'home')}
             />
 
             {/* Main Content View Switcher */}
             <main id="main-content" tabIndex={-1}>
-                {screen === 'home' && <Home setScreen={setScreen} />}
-                {screen === 'login' && <Login setScreen={setScreen} setRole={handleRoleChange} />}
-                {screen === 'register' && <Register setScreen={setScreen} setRole={handleRoleChange} />}
-                {screen === 'help' && <Help setScreen={setScreen} />}
-                {screen === 'archive' && <Archive onPlay={playArchivedPuzzle} />}
-                {screen === 'archive-game' && <ArchiveGame key={selectedPuzzle} puzzleId={selectedPuzzle} setScreen={setScreen} />}
-                {screen === 'leaderboard' && <Leaderboard setScreen={setScreen} />}
-                {screen === 'heatword' && <Heatword setScreen={setScreen} />}
-                {(['creator-overview','creator-puzzles','creator-editor','creator-feedback','admin-overview','admin-users','admin-puzzles','admin-audit','player-dashboard'].includes(screen)) && <WorkspaceDemo key={role} screen={screen} setScreen={setScreen} />}
+                {logoutError && <p role="alert">{logoutError}</p>}
+                {accountNotice && currentScreen === 'login' && <p role="status">{accountNotice}</p>}
+
+                {currentScreen === 'home' && (
+                    <Home setScreen={setScreen} />
+                )}
+
+                {currentScreen === 'login' && (
+                    <Login
+                        setScreen={setScreen}
+                        onLogin={handleLogin}
+                    />
+                )}
+
+                {currentScreen === 'register' && (
+                    <Register setScreen={setScreen} />
+                )}
+
+                {currentScreen === 'password-recovery' && (
+                    <PasswordRecovery key={resetToken || 'request'} token={resetToken} onReset={exitPasswordRecovery} onBack={() => exitPasswordRecovery()} />
+                )}
+
+                {currentScreen === 'help' && (
+                    <Help setScreen={setScreen} />
+                )}
+
+                {currentScreen === 'archive' && (
+                    <Archive onPlay={playArchivedPuzzle} />
+                )}
+
+                {currentScreen === 'archive-game' && (
+                    <ArchiveGame
+                        key={selectedPuzzle}
+                        puzzleId={selectedPuzzle}
+                        setScreen={setScreen}
+                    />
+                )}
+
+                {currentScreen === 'leaderboard' && (
+                    <Leaderboard setScreen={setScreen} />
+                )}
+
+                {currentScreen === 'heatword' && (
+                    <Heatword setScreen={setScreen} />
+                )}
+
+                {allowedWorkspace.includes(currentScreen) && (
+                    <WorkspaceDemo
+                        key={user.role}
+                        screen={currentScreen}
+                        setScreen={setScreen}
+                        refreshSession={refreshSession}
+                        user={user}
+                    />
+                )}
             </main>
 
             {/* Academic Footer */}

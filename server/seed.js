@@ -5,6 +5,7 @@ import Score from './models/Score.js';
 import { Puzzle } from './models/Puzzle.js';
 import { DailyChallenge } from './models/DailyChallenge.js';
 import { Feedback } from './models/Feedback.js';
+import { readMongoUri } from './config/env.js';
 
 dotenv.config();
 
@@ -143,7 +144,7 @@ const seedFeedback = [
 ];
 
 async function runSeed() {
-    await mongoose.connect(process.env.MONGO_URI);
+    await mongoose.connect(readMongoUri());
     await PlayerStats.deleteMany({});
     await Score.deleteMany({});
     await Puzzle.deleteMany({});

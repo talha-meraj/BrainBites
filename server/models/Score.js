@@ -15,11 +15,19 @@ const scoreSchema = new mongoose.Schema(
         guessesUsed: { type: Number, default: 0, min: 0 },
         completed: { type: Boolean, default: true },
         flagged: { type: Boolean, default: false },
+        reference: { type: String, maxlength: 120 },
+        puzzle: { type: mongoose.Schema.Types.ObjectId, ref: 'Puzzle' },
+        player: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        recordedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        flagReason: { type: String, maxlength: 1000 },
+        flaggedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        flaggedAt: Date,
     },
     { timestamps: true }
 );
 
 scoreSchema.index({ category: 1, points: -1 });
 scoreSchema.index({ createdAt: -1 });
+scoreSchema.index({ reference: 1 }, { name: 'score_reference_unique', unique: true, sparse: true });
 
 export default mongoose.model('Score', scoreSchema);

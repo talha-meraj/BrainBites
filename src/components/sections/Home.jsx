@@ -1,3 +1,4 @@
+import apiFetch from '../../api';
 import { useEffect, useState } from 'react';
 import { Star, Trophy, ArrowRight, Grid2X2 } from 'lucide-react';
 import Button from '../common/Button';
@@ -32,7 +33,7 @@ export default function Home({ setScreen }) {
     );
 
     useEffect(() => {
-        fetch('/api/leaderboard?category=overall&limit=3')
+        apiFetch('/leaderboard?category=overall&limit=3')
             .then((res) => (res.ok ? res.json() : null))
             .then((data) => {
                 if (data?.players?.length) {
@@ -51,7 +52,7 @@ export default function Home({ setScreen }) {
     const [puzzleList, setPuzzleList] = useState(puzzles);
 
     useEffect(() => {
-        fetch('/api/puzzles?status=Published')
+        apiFetch('/puzzles?status=Published')
             .then((res) => (res.ok ? res.json() : null))
             .then((data) => {
                 if (data?.puzzles?.length) {

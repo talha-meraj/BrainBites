@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Menu, X, LogOut } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import BrandMark from '../common/BrandMark';
 import styles from './Navbar.module.css';
 
@@ -35,31 +35,27 @@ const WORKSPACE_NAV_LINKS = {
     ]
 };
 
-// Available roles to switch to
-const AVAILABLE_ROLES = ['Guest', 'Player', 'Creator', 'Administrator'];
-
 /**
  * BrainBites Topbar Navigation Component
  * --------------------------------------
  * @param {string} currentScreen - Active screen route key
  * @param {Function} setScreen - State dispatcher to switch routes
  * @param {Object} user - User session data
- * @param {string} role - Current simulation role ('Guest' | 'Player' | 'Creator' | 'Administrator')
- * @param {Function} setRole - State dispatcher to switch roles
  * @param {string} theme - Active theme ('light' | 'dark')
  * @param {Function} toggleTheme - Callback to toggle dark mode
- * @param {Function} onLogout - Callback to leave demo account
+ * @param {Function} onLogout - Callback to log out
+ * @param {Function} onOpenWorkspace - Callback to open the account workspace
  */
 export default function Navbar({
     currentScreen,
     setScreen,
     user,
-    role = 'Guest',
-    setRole,
     theme,
     toggleTheme,
-    onLogout
+    onLogout,
+    onOpenWorkspace
 }) {
+    const role = user?.role ?? 'Guest';
     // Mobile drawer open state
     const [menuOpen, setMenuOpen] = useState(false);
     const [homeSection, setHomeSection] = useState('home');
@@ -76,6 +72,29 @@ export default function Navbar({
         window.addEventListener('resize', updateSection);
         return () => { window.removeEventListener('scroll', updateSection); window.removeEventListener('resize', updateSection); };
     }, [currentScreen]);
+
+    // Close the drawer when navigating, and support Escape and scroll locking.
+    useEffect(() => {
+        if (!menuOpen) return;
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape') setMenuOpen(false);
+        };
+        const previousOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        document.addEventListener('keydown', onKeyDown);
+        return () => {
+            document.body.style.overflow = previousOverflow;
+            document.removeEventListener('keydown', onKeyDown);
+        };
+    }, [menuOpen]);
+
+    useEffect(() => {
+        const onResize = () => {
+            if (window.innerWidth > 900) setMenuOpen(false);
+        };
+        window.addEventListener('resize', onResize);
+        return () => window.removeEventListener('resize', onResize);
+    }, []);
 
     // Retrieve active role links
     const workspaceLinks = WORKSPACE_NAV_LINKS[role] || WORKSPACE_NAV_LINKS.Guest;
@@ -105,24 +124,16 @@ export default function Navbar({
         setScreen(link.id);
     };
 
-    // Handle switching role in the evaluation picker
-    const handleRoleSelect = (newRole) => {
-        setRole(newRole);
-        if (newRole === 'Administrator') {
-            setScreen('admin-overview');
-        } else if (newRole === 'Creator') {
-            setScreen('creator-overview');
-        } else {
-            setScreen('home');
-        }
-        setMenuOpen(false);
-    };
-
-    // Avatar initial badge for user chip
-    const roleBadge = role === 'Player' ? 'AP' : role === 'Creator' ? 'CP' : 'AD';
-
     return (
         <header className={styles.siteHeader}>
+            {menuOpen && (
+                <button
+                    type="button"
+                    className={styles.drawerBackdrop}
+                    aria-label="Close navigation menu"
+                    onClick={() => setMenuOpen(false)}
+                />
+            )}
             {/* Tier 1: Brand Row */}
             <div className={styles.brandRow}>
                 {/* Brand Logo & Title */}
@@ -135,32 +146,21 @@ export default function Navbar({
                     <BrandMark size="large" />
                     <b>BrainBites</b>
                 </button>
-
-                {/* Mobile Navigation Drawer with Role Switcher */}
+            
+                {/* Mobile Navigation Drawer */}
                 <nav
                     id="main-navigation"
                     aria-label="Main navigation"
                     className={`${styles.mainNav} ${menuOpen ? styles.navOpen : ''}`}
+                    aria-hidden={!menuOpen}
+                    inert={!menuOpen ? true : undefined}
                 >
-                    {/* Quick role Switcher for Evaluation */}
-                    <div className={styles.navRoleSwitch}>
-                        <span className={styles.roleSwitchLabel}>VIEW AS</span>
-                        <div className={styles.previewRoleOptions} role="group" aria-label="Preview as role">
-                            {AVAILABLE_ROLES.map((r) => (
-                                <button
-                                    key={r}
-                                    type="button"
-                                    className={role === r ? styles.roleBtnActive : ''}
-                                    aria-pressed={role === r}
-                                    onClick={() => handleRoleSelect(r)}
-                                >
-                                    {r}
-                                </button>
-                            ))}
-                        </div>
-                        <small className={styles.previewRoleHint}>Demo only — choose a user role.</small>
+                    <div className={styles.drawerHeading}>
+                        <strong>Navigation</strong>
+                        <button type="button" aria-label="Close navigation menu" onClick={() => setMenuOpen(false)}>
+                            <X size={22} />
+                        </button>
                     </div>
-
                     {/* Navigation Links */}
                     {workspaceLinks.map((link) => (
                         <button
@@ -175,7 +175,7 @@ export default function Navbar({
 
                     {/* Mobile Account Actions */}
                     <div className={styles.mobileAccountActions}>
-                        {role === 'Guest' ? (
+                        {!user ? (
                             <>
                                 <button type="button" onClick={() => { setScreen('login'); setMenuOpen(false); }}>
                                     Log in
@@ -188,13 +188,11 @@ export default function Navbar({
                             <button
                                 type="button"
                                 onClick={() => {
-                                    if (onLogout) onLogout();
-                                    setRole('Guest');
-                                    setScreen('home');
+                                    onLogout();
                                     setMenuOpen(false);
                                 }}
                             >
-                                Leave demo account
+                                Log out
                             </button>
                         )}
                     </div>
@@ -215,7 +213,7 @@ export default function Navbar({
                     </button>
 
                     {/* User Status / Auth CTA Button matching Figma */}
-                    {role === 'Guest' ? (
+                    {!user ? (
                         <button
                             type="button"
                             className={styles.authButton}
@@ -227,13 +225,9 @@ export default function Navbar({
                         <button
                             type="button"
                             className={styles.userChip}
-                            onClick={() => {
-                                if (role === 'Administrator') setScreen('admin-overview');
-                                else if (role === 'Creator') setScreen('creator-overview');
-                                else setScreen('player-dashboard');
-                            }}
+                            onClick={onOpenWorkspace}
                         >
-                            <span className={styles.chipInitial}>{roleBadge}</span>
+                            <span className={styles.chipInitial}>{user.avatarInitial || role[0]}</span>
                             {role}
                         </button>
                     )}
