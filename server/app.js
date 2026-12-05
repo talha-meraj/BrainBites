@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import authRoutes from './routes/authRoutes.js';
+import userRoutes from './routes/userRoutes.js';
 import cookieParser from 'cookie-parser';
 
 const app = express();
@@ -13,6 +14,9 @@ app.use(cookieParser());
 // Authentication routes
 app.use('/api/auth', authRoutes);
 
+// User management routes
+app.use('/api/users', userRoutes);
+
 // Simple health-check endpoint
 app.get('/api/health', (req, res) => {
     res.status(200).json({
@@ -20,5 +24,6 @@ app.get('/api/health', (req, res) => {
         message: 'BrainBites API is running'
     });
 });
+
 
 export default app;
