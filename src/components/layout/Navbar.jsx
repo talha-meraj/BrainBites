@@ -35,27 +35,22 @@ const WORKSPACE_NAV_LINKS = {
     ]
 };
 
-// Available roles to switch to
-const AVAILABLE_ROLES = ['Guest', 'Player', 'Creator', 'Administrator'];
-
 /**
  * BrainBites Topbar Navigation Component
  * --------------------------------------
  * @param {string} currentScreen - Active screen route key
  * @param {Function} setScreen - State dispatcher to switch routes
  * @param {Object} user - User session data
- * @param {string} role - Current simulation role ('Guest' | 'Player' | 'Creator' | 'Administrator')
- * @param {Function} setRole - State dispatcher to switch roles
+ * @param {string} role - Current authenticated role ('Guest' | 'Player' | 'Creator' | 'Administrator')
  * @param {string} theme - Active theme ('light' | 'dark')
  * @param {Function} toggleTheme - Callback to toggle dark mode
- * @param {Function} onLogout - Callback to leave demo account
+ * @param {Function} onLogout - Callback to log out
  */
 export default function Navbar({
     currentScreen,
     setScreen,
     user,
     role = 'Guest',
-    setRole,
     theme,
     toggleTheme,
     onLogout
@@ -128,19 +123,6 @@ export default function Navbar({
         setScreen(link.id);
     };
 
-    // Handle switching role in the evaluation picker
-    const handleRoleSelect = (newRole) => {
-        setRole(newRole);
-        if (newRole === 'Administrator') {
-            setScreen('admin-overview');
-        } else if (newRole === 'Creator') {
-            setScreen('creator-overview');
-        } else {
-            setScreen('home');
-        }
-        setMenuOpen(false);
-    };
-
     // Avatar initial badge for user chip
     const roleBadge = role === 'Player' ? 'AP' : role === 'Creator' ? 'CP' : 'AD';
 
@@ -167,7 +149,7 @@ export default function Navbar({
                     <b>BrainBites</b>
                 </button>
             
-                {/* Mobile Navigation Drawer with Role Switcher */}
+                {/* Mobile Navigation Drawer */}
                 <nav
                     id="main-navigation"
                     aria-label="Main navigation"
@@ -181,25 +163,6 @@ export default function Navbar({
                             <X size={22} />
                         </button>
                     </div>
-                    {/* Quick role Switcher for Evaluation */}
-                    <div className={styles.navRoleSwitch}>
-                        <span className={styles.roleSwitchLabel}>VIEW AS</span>
-                        <div className={styles.previewRoleOptions} role="group" aria-label="Preview as role">
-                            {AVAILABLE_ROLES.map((r) => (
-                                <button
-                                    key={r}
-                                    type="button"
-                                    className={role === r ? styles.roleBtnActive : ''}
-                                    aria-pressed={role === r}
-                                    onClick={() => handleRoleSelect(r)}
-                                >
-                                    {r}
-                                </button>
-                            ))}
-                        </div>
-                        <small className={styles.previewRoleHint}>Demo only — choose a user role.</small>
-                    </div>
-
                     {/* Navigation Links */}
                     {workspaceLinks.map((link) => (
                         <button
@@ -228,12 +191,10 @@ export default function Navbar({
                                 type="button"
                                 onClick={() => {
                                     if (onLogout) onLogout();
-                                    setRole('Guest');
-                                    setScreen('home');
                                     setMenuOpen(false);
                                 }}
                             >
-                                Leave demo account
+                                Log out
                             </button>
                         )}
                     </div>

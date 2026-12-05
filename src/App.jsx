@@ -123,7 +123,6 @@ export default function App() {
                 currentScreen={screen}
                 setScreen={setScreen}
                 role={role}
-                setRole={handleRoleChange}
                 theme={theme}
                 toggleTheme={toggleTheme}
                 onLogout={handleLogout}
