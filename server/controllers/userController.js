@@ -1,14 +1,24 @@
+import mongoose from 'mongoose';
 import User from '../models/User.js';
 
 export const getUsers = async (req, res) => {
     try {
         const { search = '', status = 'All' } = req.query;
 
+        if (typeof search !== 'string') {
+            return res.status(400).json({
+                success: false,
+                message: 'Search must be a single text value.'
+            });
+        }
+
         const filter = {};
 
         // Search by username or email
-        if (search.trim()) {
-            const searchPattern = new RegExp(search.trim(), 'i');
+        const searchTerm = search.trim();
+        if (searchTerm) {
+            const escapedSearch = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const searchPattern = new RegExp(escapedSearch, 'i');
 
             filter.$or = [
                 { username: searchPattern },
@@ -50,7 +60,14 @@ export const getUsers = async (req, res) => {
 export const updateUserStatus = async (req, res) => {
     try {
         const { id } = req.params;
-        const { active } = req.body;
+        const { active } = req.body ?? {};
+
+        if (!mongoose.isObjectIdOrHexString(id)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid user ID.'
+            });
+        }
 
         if (typeof active !== 'boolean') {
             return res.status(400).json({
@@ -97,7 +114,14 @@ export const updateUserStatus = async (req, res) => {
 export const updateUserRole = async (req, res) => {
     try {
         const { id } = req.params;
-        const { role } = req.body;
+        const { role } = req.body ?? {};
+
+        if (!mongoose.isObjectIdOrHexString(id)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid user ID.'
+            });
+        }
 
         const allowedRoles = [
             'Guest',

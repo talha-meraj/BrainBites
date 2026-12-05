@@ -10,7 +10,18 @@ const app = express();
 app.use(cors({
     origin: 'http://localhost:5173',
     credentials: true
-}));app.use(express.json());
+}));
+app.use(express.json());
+app.use((error, req, res, next) => {
+    if (error.type === 'entity.parse.failed') {
+        return res.status(400).json({
+            success: false,
+            message: 'Request body must be a valid JSON object or array.'
+        });
+    }
+
+    return next(error);
+});
 app.use(cookieParser());
 
 // Authentication routes

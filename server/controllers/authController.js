@@ -2,12 +2,14 @@ import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
 import jwt from 'jsonwebtoken';
 
+const duplicateAccountMessage = 'Username or email is already registered.';
+
 export const register = async (req, res) => {
     try {
-        const { username, email, password } = req.body;
+        const { username, email, password } = req.body ?? {};
 
         // Required fields
-        if (!username || !email || !password) {
+        if (![username, email, password].every((value) => typeof value === 'string' && value.length > 0)) {
             return res.status(400).json({
                 success: false,
                 message: 'Username, email, and password are required.'
@@ -54,7 +56,7 @@ export const register = async (req, res) => {
         if (existingUser) {
             return res.status(409).json({
                 success: false,
-                message: 'Username or email is already registered.'
+                message: duplicateAccountMessage
             });
         }
 
@@ -84,6 +86,14 @@ export const register = async (req, res) => {
             }
         });
     } catch (error) {
+        // The unique indexes catch simultaneous registrations that both pass the lookup.
+        if (error.code === 11000) {
+            return res.status(409).json({
+                success: false,
+                message: duplicateAccountMessage
+            });
+        }
+
         console.error('Registration error:', error);
 
         return res.status(500).json({
@@ -95,9 +105,12 @@ export const register = async (req, res) => {
 
 export const login = async (req, res) => {
     try {
-        const { usernameOrEmail, password } = req.body;
+        const { usernameOrEmail, password } = req.body ?? {};
 
-        if (!usernameOrEmail || !password) {
+        if (
+            typeof usernameOrEmail !== 'string' || !usernameOrEmail.trim() ||
+            typeof password !== 'string' || !password
+        ) {
             return res.status(400).json({
                 success: false,
                 message: 'Username/email and password are required.'
