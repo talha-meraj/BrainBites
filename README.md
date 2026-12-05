@@ -15,31 +15,23 @@ BrainBites is a web-based puzzle platform designed for short puzzle sessions. Th
 | Styling | CSS Modules and shared CSS variables |
 | Icons | lucide-react |
 | Persistent preference | Browser localStorage for the theme |
-| Current data | Frontend fixture data and component state |
+| Data | MongoDB for accounts and sessions. Puzzle and ranking fixtures in the browser. |
 
 ## Running the project
 
-Install Node.js and npm compatible with the project's dependency lockfile. Clone the repository and enter the project folder:
+Install Node.js and npm compatible with the lockfile, and start a MongoDB instance. From the repository root, run `npm ci` and copy [`.env.example`](.env.example) to `.env`. Set `MONGODB_URI` and generate a value for `JWT_SECRET` with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
 
 ```bash
-git clone https://github.com/talha-meraj/BrainBites.git
-cd BrainBites
-npm ci
+npm run server
+```
+
+In a second terminal, start Vite.
+
+```bash
 npm run dev
 ```
 
-The Vite configuration requests port 5173 and opens the browser automatically. Use the local URL printed in the terminal if that port is occupied.
-
-To review a specific submitted branch:
-
-```bash
-git fetch origin
-git switch <submission-branch>
-npm ci
-npm run dev
-```
-
-Replace `<submission-branch>` with the team's actual final branch. The features below describe the **integrated frontend extension**; confirm that the selected branch contains these components before testing them.
+Vite proxies `/api` in development and preview. The target defaults to `http://localhost:5000`, follows `PORT` in the project environment, and can be overridden with `API_PROXY_TARGET`. Use the frontend URL printed by Vite. `GET /api/health` reports whether the API has a MongoDB connection.
 
 ## Production commands
 
@@ -48,7 +40,11 @@ npm run build
 npm run preview
 ```
 
-The configured build command is `vite build`. These commands are documented from `package.json`; a full dependency installation and production build were not executed during this documentation review.
+For production, run the API with `NODE_ENV=production` behind HTTPS and serve the built frontend. When both are on the same origin, forward `/api` to Express and preserve the original `Host` header or list the public origin in `CORS_ORIGINS`.
+
+For a separately hosted API, set `VITE_API_BASE_URL` to its base URL before building and list the full frontend origins in the API's comma-separated `CORS_ORIGINS`. The default cookie setting is `lax`. If the frontend and API are on different sites, use `SESSION_COOKIE_SAME_SITE=none` with production HTTPS and a browser configuration that allows those cookies.
+
+`JWT_EXPIRES_IN` accepts a duration such as `30m` or `1d`, or a number of seconds. The cookie and server session share that expiry. Logout revokes the current session, and suspending an account invalidates its existing sessions even after the account is restored. Sessions issued before this update require a fresh sign-in.
 
 ## Features and navigation
 
@@ -57,9 +53,9 @@ The configured build command is `vite build`. These commands are documented from
 - **Archive:** Select **Play puzzle** on any of four archived puzzle cards to open its interactive game. No account is required for these demo games.
 - **Leaderboard:** Switch between **Overall**, **Word Games**, **Mini Crosswords**, and **Heatword** rankings; view the top-three podium and full rankings; return to puzzle selection. Rankings use sample data.
 - **Help:** Read game guidance and expand available rules or instructions.
-- **Login / Register:** View and interact with account-entry forms. These are frontend demonstrations, not production account authentication.
+- **Login / Register** creates accounts in MongoDB and signs users in with an HTTP-only session cookie.
 - **Appearance:** Switch between light and dark themes; the selected theme is saved in browser `localStorage`.
-- **Role navigation:** Use the demonstration role picker to inspect the guest, player, creator, and administrator interfaces. Each creator/admin navigation tab has a distinct screen.
+- **Role navigation** follows the signed-in account's current role.
 
 ## Playable puzzles
 
@@ -86,18 +82,16 @@ Heatword uses five-letter answers and allows **three guesses** per round. Each t
 
 The on-screen keyboard uses uniformly sized, centered letter keys and reflects the game's feedback. Heatword currently rotates through a small built-in word list; it does not use a live daily-puzzle service or dictionary validation.
 
-## Role-based demonstration pages
-
-The role picker simulates different experiences. It does **not** enforce real authentication, access control, or server-side permissions.
+## Role-based pages
 
 | Role | Pages | Available actions |
 | --- | --- | --- |
 | **Guest** | Home, Puzzles, Archive, Leaderboard, Help, Login, Register | Browse content, play demo puzzles, read instructions, inspect rankings, and open account forms. |
 | **Player** | Player dashboard and shared puzzle pages | View sample progress statistics; use quick links to play Heatword and open the leaderboard. |
 | **Creator** | Overview, My Puzzles, Create Puzzle, Feedback | Open workspace shortcuts; search and filter sample puzzles; publish/unpublish entries locally; enter a title and instructions, preview or save a draft; mark feedback reviewed or reopen it. |
-| **Administrator** | Overview, Users, Puzzles, Score Audit | Open management shortcuts; search/filter users and suspend/restore sample accounts; search/filter puzzles and toggle publication status; flag or clear sample score records. |
+| **Administrator** | Overview, Users, Puzzles, Score Audit | Search registered accounts, change roles, and suspend or restore accounts. Moderate sample puzzles and scores. |
 
-**Prototype limitation:** Creator and administrator changes are held in component state. They are not written to a database and may reset when navigating away from the workspace screen or refreshing the page. Saved drafts, moderation changes, user statuses, and score flags are demonstrations only.
+Creator drafts, puzzle moderation, feedback, and score flags use temporary workspace state.
 
 ## Using the interface
 
@@ -105,7 +99,7 @@ The role picker simulates different experiences. It does **not** enforce real au
 2. Scroll to **Puzzles** to launch **Heatword**, or open **Archive** to choose one of the four practice games.
 3. Use **Help** to review instructions and **Leaderboard** to explore sample rankings.
 4. Switch the theme with the navbar control.
-5. Use **Login** or **Register** to inspect account forms, or switch the demonstration role to explore the player, creator, and administrator pages.
+5. Use **Register** to create a player account and **Login** to open its workspace.
 
 ## Source organization
 
@@ -125,11 +119,8 @@ Interactive archive puzzles, Heatword answers, leaderboard records, and workspac
 
 ## Current implementation limitations
 
-- The integrated extension is a **frontend prototype**; no backend service, database, or production account system has been verified as part of this version.
-- Leaderboard results, workspace statistics, accounts, feedback, and moderation records are sample data, not live records.
+- Leaderboard results, workspace statistics, feedback, and puzzle moderation records use sample data.
 - Gameplay state and workspace edits are not persisted as user progress across sessions.
-- Role selection is for demonstration and does not provide secure role-based authorization.
-- The integrated extension has not been verified here through a full installation, browser test, or production build.
 
 ## Historical review findings
 

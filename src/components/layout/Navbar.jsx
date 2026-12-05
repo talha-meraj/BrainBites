@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Menu, X, LogOut } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import BrandMark from '../common/BrandMark';
 import styles from './Navbar.module.css';
 
@@ -41,20 +41,21 @@ const WORKSPACE_NAV_LINKS = {
  * @param {string} currentScreen - Active screen route key
  * @param {Function} setScreen - State dispatcher to switch routes
  * @param {Object} user - User session data
- * @param {string} role - Current authenticated role ('Guest' | 'Player' | 'Creator' | 'Administrator')
  * @param {string} theme - Active theme ('light' | 'dark')
  * @param {Function} toggleTheme - Callback to toggle dark mode
  * @param {Function} onLogout - Callback to log out
+ * @param {Function} onOpenWorkspace - Callback to open the account workspace
  */
 export default function Navbar({
     currentScreen,
     setScreen,
     user,
-    role = 'Guest',
     theme,
     toggleTheme,
-    onLogout
+    onLogout,
+    onOpenWorkspace
 }) {
+    const role = user?.role ?? 'Guest';
     // Mobile drawer open state
     const [menuOpen, setMenuOpen] = useState(false);
     const [homeSection, setHomeSection] = useState('home');
@@ -123,9 +124,6 @@ export default function Navbar({
         setScreen(link.id);
     };
 
-    // Avatar initial badge for user chip
-    const roleBadge = role === 'Player' ? 'AP' : role === 'Creator' ? 'CP' : 'AD';
-
     return (
         <header className={styles.siteHeader}>
             {menuOpen && (
@@ -177,7 +175,7 @@ export default function Navbar({
 
                     {/* Mobile Account Actions */}
                     <div className={styles.mobileAccountActions}>
-                        {role === 'Guest' ? (
+                        {!user ? (
                             <>
                                 <button type="button" onClick={() => { setScreen('login'); setMenuOpen(false); }}>
                                     Log in
@@ -190,7 +188,7 @@ export default function Navbar({
                             <button
                                 type="button"
                                 onClick={() => {
-                                    if (onLogout) onLogout();
+                                    onLogout();
                                     setMenuOpen(false);
                                 }}
                             >
@@ -215,7 +213,7 @@ export default function Navbar({
                     </button>
 
                     {/* User Status / Auth CTA Button matching Figma */}
-                    {role === 'Guest' ? (
+                    {!user ? (
                         <button
                             type="button"
                             className={styles.authButton}
@@ -227,13 +225,9 @@ export default function Navbar({
                         <button
                             type="button"
                             className={styles.userChip}
-                            onClick={() => {
-                                if (role === 'Administrator') setScreen('admin-overview');
-                                else if (role === 'Creator') setScreen('creator-overview');
-                                else setScreen('player-dashboard');
-                            }}
+                            onClick={onOpenWorkspace}
                         >
-                            <span className={styles.chipInitial}>{roleBadge}</span>
+                            <span className={styles.chipInitial}>{user.avatarInitial || role[0]}</span>
                             {role}
                         </button>
                     )}

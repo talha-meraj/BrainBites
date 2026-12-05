@@ -4,6 +4,11 @@ import { authenticate } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
+router.use((req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+});
+
 // POST /api/auth/register
 router.post('/register', register);
 

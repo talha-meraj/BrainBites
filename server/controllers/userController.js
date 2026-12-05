@@ -76,7 +76,11 @@ export const updateUserStatus = async (req, res) => {
             });
         }
 
-        const user = await User.findById(id);
+        // Advance the session version in the same update as a suspension.
+        const update = active
+            ? { $set: { active } }
+            : { $set: { active }, $inc: { sessionVersion: 1 } };
+        const user = await User.findByIdAndUpdate(id, update, { returnDocument: 'after' });
 
         if (!user) {
             return res.status(404).json({
@@ -84,9 +88,6 @@ export const updateUserStatus = async (req, res) => {
                 message: 'User not found.'
             });
         }
-
-        user.active = active;
-        await user.save();
 
         return res.status(200).json({
             success: true,

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import apiFetch from '../../api';
 import Field from '../common/Field';
 import Button from '../common/Button';
 import styles from './Register.module.css';
@@ -9,9 +10,8 @@ import styles from './Register.module.css';
  * Player registration view connected to the BrainBites backend.
  *
  * @param {Function} setScreen - Router dispatcher to navigate to other views
- * @param {Function} setRole - Role dispatcher to update current user role
  */
-export default function Register({ setScreen, setRole }) {
+export default function Register({ setScreen }) {
     // Input field state
     const [errors, setErrors] = useState(false);
     const [username, setUsername] = useState('');
@@ -39,21 +39,15 @@ export default function Register({ setScreen, setRole }) {
         }
 
         try {
-            const response = await fetch(
-                'http://localhost:5000/api/auth/register',
-                {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    credentials: 'include',
-                    body: JSON.stringify({
-                        username: username.trim(),
-                        email: email.trim(),
-                        password
-                    })
-                }
-            );
+            const response = await apiFetch('/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    username: username.trim(),
+                    email: email.trim(),
+                    password
+                })
+            });
 
             const data = await response.json();
 
@@ -64,7 +58,6 @@ export default function Register({ setScreen, setRole }) {
 
             // Registration creates a Player account.
             // The user signs in afterward to create an authenticated session.
-            setRole('Guest');
             setScreen('login');
         } catch (error) {
             console.error('Registration error:', error);

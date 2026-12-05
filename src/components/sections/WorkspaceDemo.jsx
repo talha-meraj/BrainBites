@@ -23,7 +23,7 @@ const LABELS = {
   'admin-audit': ['SCORING', 'Score audit'],
   'player-dashboard': ['PLAYER SPACE', 'My progress'],
 };
-export default function WorkspaceDemo({ screen, setScreen }) {
+export default function WorkspaceDemo({ screen, setScreen, refreshSession }) {
   const [puzzles, setPuzzles] = useState(starterPuzzles);
   const [users, setUsers] = useState(starterUsers);
   const [title, setTitle] = useState('');
@@ -52,7 +52,7 @@ export default function WorkspaceDemo({ screen, setScreen }) {
     {(screen === 'creator-puzzles' || screen === 'admin-puzzles') && <div className={styles.panel}><div className={styles.toolbar}><input aria-label="Search puzzles" placeholder="Search puzzles" value={query} onChange={e => setQuery(e.target.value)}/><select aria-label="Filter status" value={filter} onChange={e => setFilter(e.target.value)}>{['All','Published','Draft'].map(x => <option key={x}>{x}</option>)}</select>{isCreator && <button onClick={() => setScreen('creator-editor')}>New puzzle +</button>}</div><div className={styles.tableScroll}><table><thead><tr><th>Puzzle</th><th>Status</th><th>Plays</th><th>Action</th></tr></thead><tbody>{visiblePuzzles.map(p => <tr key={p.id}><td>{p.title}</td><td>{p.status}</td><td>{p.plays}</td><td><button onClick={() => setPuzzles(prev => prev.map(item => item.id === p.id ? {...item, status: item.status === 'Draft' ? 'Published' : 'Draft'} : item))}>{p.status === 'Draft' ? 'Publish' : 'Unpublish'}</button></td></tr>)}</tbody></table></div>{!visiblePuzzles.length && <p>No puzzles match your search.</p>}</div>}
     {screen === 'creator-editor' && <div className={styles.panel}><h2>New puzzle draft</h2><label>Title<input value={title} onChange={e => {setTitle(e.target.value);setSaved(false);}} placeholder="Enter puzzle title"/></label><label>Instructions<textarea rows={4} value={description} onChange={e => setDescription(e.target.value)} placeholder="Write the rules or prompt"/></label><div className={styles.actions}><button onClick={addPuzzle}>Save draft</button><button onClick={() => setPreview(!preview)}>{preview ? 'Hide preview' : 'Preview'}</button><button onClick={() => setScreen('creator-puzzles')}>View puzzles</button></div>{preview && <div className={styles.preview}><strong>{title || 'Untitled puzzle'}</strong><p>{description || 'Instructions will appear here.'}</p></div>}{notice && <p role="status">{notice}</p>}{saved && <p>Draft saved locally for this session.</p>}</div>}
     {screen === 'creator-feedback' && <div className={styles.panel}><h2>Recent feedback</h2>{feedback.map(item => <div className={styles.listRow} key={item.id}><span className={item.done ? styles.muted : ''}>{item.text}</span><button onClick={() => setFeedback(prev => prev.map(f => f.id === item.id ? {...f, done: !f.done} : f))}>{item.done ? 'Reopen' : 'Mark reviewed'}</button></div>)}</div>}
-    {screen === 'admin-users' && <AdminUsers />}
+    {screen === 'admin-users' && <AdminUsers refreshSession={refreshSession} />}
     {screen === 'admin-audit' && <div className={styles.panel}><h2>Recent scores</h2>{audit.map(a => <div className={styles.listRow} key={a.id}><span><b>{a.name}</b> · {a.score} points {a.flagged && '· Flagged'}</span><button onClick={() => setAudit(prev => prev.map(x => x.id === a.id ? {...x, flagged: !x.flagged} : x))}>{a.flagged ? 'Clear flag' : 'Flag score'}</button></div>)}</div>}
   </section>;
 }

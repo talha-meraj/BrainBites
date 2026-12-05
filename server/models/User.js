@@ -34,6 +34,12 @@ const userSchema = new mongoose.Schema(
             default: true
         },
 
+        sessionVersion: {
+            type: Number,
+            default: 0,
+            select: false
+        },
+
         avatarInitial: {
             type: String,
             default: ''

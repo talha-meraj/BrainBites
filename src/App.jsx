@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import apiFetch from './api';
 import Navbar from './components/layout/Navbar';
 import Footer from './components/layout/Footer';
 import Home from './components/sections/Home';
@@ -10,6 +11,14 @@ import Leaderboard from './components/sections/Leaderboard';
 import ArchiveGame from './components/sections/ArchiveGame';
 import Heatword from './components/sections/Heatword';
 import WorkspaceDemo from './components/sections/WorkspaceDemo';
+
+const workspaces = {
+    Administrator: ['admin-overview', 'admin-users', 'admin-puzzles', 'admin-audit'],
+    Creator: ['creator-overview', 'creator-puzzles', 'creator-editor', 'creator-feedback'],
+    Player: ['player-dashboard'],
+    Guest: []
+};
+const workspaceScreens = new Set(Object.values(workspaces).flat());
 
 /**
  * BrainBites Root Application Component
@@ -25,44 +34,75 @@ export default function App() {
     const [screen, setScreen] = useState('home');
     const [selectedPuzzle, setSelectedPuzzle] = useState(null);
 
-    // Current authenticated role
-    const [role, setRole] = useState('Guest');
+    const [session, setSession] = useState(null);
+    const [logoutError, setLogoutError] = useState('');
+    const sessionCheck = useRef(null);
+    const user = session?.user;
+    const signedIn = Boolean(user);
+    const allowedWorkspace = workspaces[user?.role] ?? [];
+    const currentScreen = workspaceScreens.has(screen) && !allowedWorkspace.includes(screen)
+        ? allowedWorkspace[0] ?? 'home'
+        : screen;
+
+    useEffect(() => {
+        if (currentScreen !== screen) setScreen(currentScreen);
+    }, [currentScreen, screen]);
 
     const playArchivedPuzzle = (puzzleId) => {
         setSelectedPuzzle(puzzleId);
         setScreen('archive-game');
     };
 
-    // Restore authenticated session when the application loads
-    useEffect(() => {
-        const restoreSession = async () => {
-            try {
-                const response = await fetch(
-                    'http://localhost:5000/api/auth/me',
-                    {
-                        method: 'GET',
-                        credentials: 'include'
-                    }
-                );
+    const refreshSession = useCallback(async () => {
+        sessionCheck.current?.abort();
+        const controller = new AbortController();
+        sessionCheck.current = controller;
 
-                if (!response.ok) {
-                    setRole('Guest');
-                    return;
-                }
-
+        try {
+            const response = await apiFetch('/auth/me', { signal: controller.signal, cache: 'no-store' });
+            if (response.status === 401 || response.status === 403) {
+                if (!controller.signal.aborted) setSession(null);
+            } else if (response.ok) {
                 const data = await response.json();
-
-                if (data.user?.role) {
-                    setRole(data.user.role);
-                }
-            } catch (error) {
-                console.error('Session restore error:', error);
-                setRole('Guest');
+                if (!controller.signal.aborted) setSession(data);
             }
-        };
-
-        restoreSession();
+        } catch (error) {
+            if (!controller.signal.aborted) console.error('Session refresh error:', error);
+        } finally {
+            if (sessionCheck.current === controller) sessionCheck.current = null;
+        }
     }, []);
+
+    useEffect(() => {
+        const refreshWhenVisible = () => {
+            if (!document.hidden) refreshSession();
+        };
+        refreshSession();
+        window.addEventListener('focus', refreshWhenVisible);
+        document.addEventListener('visibilitychange', refreshWhenVisible);
+        return () => {
+            window.removeEventListener('focus', refreshWhenVisible);
+            document.removeEventListener('visibilitychange', refreshWhenVisible);
+            sessionCheck.current?.abort();
+        };
+    }, [refreshSession]);
+
+    useEffect(() => {
+        if (!signedIn) return;
+        const timer = window.setInterval(() => {
+            if (!document.hidden) refreshSession();
+        }, 30_000);
+        return () => window.clearInterval(timer);
+    }, [signedIn, refreshSession]);
+
+    const expiresAt = session?.expiresAt;
+    useEffect(() => {
+        if (!expiresAt) return;
+        const remaining = Date.parse(expiresAt) - Date.now();
+        if (remaining > 2_147_483_647) return;
+        const timer = window.setTimeout(refreshSession, Math.max(0, remaining));
+        return () => window.clearTimeout(timer);
+    }, [expiresAt, refreshSession]);
 
     // Synchronize HTML root data-theme attribute whenever theme changes
     useEffect(() => {
@@ -75,31 +115,30 @@ export default function App() {
         setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
     };
 
-    // Role update handler
-    const handleRoleChange = (newRole) => {
-        setRole(newRole);
+    const handleLogin = (newSession) => {
+        sessionCheck.current?.abort();
+        setLogoutError('');
+        setSession(newSession);
+        setScreen(workspaces[newSession.user.role]?.[0] ?? 'home');
     };
 
     // Log out through the backend and clear the authenticated UI state
     const handleLogout = async () => {
+        setLogoutError('');
         try {
-            const response = await fetch(
-                'http://localhost:5000/api/auth/logout',
-                {
-                    method: 'POST',
-                    credentials: 'include'
-                }
-            );
+            const response = await apiFetch('/auth/logout', { method: 'POST' });
 
             if (!response.ok) {
-                console.error('Logout request failed.');
+                setLogoutError('Unable to log out. Please try again.');
                 return;
             }
 
-            setRole('Guest');
+            sessionCheck.current?.abort();
+            setSession(null);
             setScreen('home');
         } catch (error) {
             console.error('Logout error:', error);
+            setLogoutError('Unable to log out. Please try again.');
         }
     };
 
@@ -120,43 +159,43 @@ export default function App() {
 
             {/* Two-Tier Sticky Navigation Header */}
             <Navbar
-                currentScreen={screen}
+                currentScreen={currentScreen}
                 setScreen={setScreen}
-                role={role}
+                user={user}
                 theme={theme}
                 toggleTheme={toggleTheme}
                 onLogout={handleLogout}
+                onOpenWorkspace={() => setScreen(allowedWorkspace[0] ?? 'home')}
             />
 
             {/* Main Content View Switcher */}
             <main id="main-content" tabIndex={-1}>
-                {screen === 'home' && (
+                {logoutError && <p role="alert">{logoutError}</p>}
+
+                {currentScreen === 'home' && (
                     <Home setScreen={setScreen} />
                 )}
 
-                {screen === 'login' && (
+                {currentScreen === 'login' && (
                     <Login
                         setScreen={setScreen}
-                        setRole={handleRoleChange}
+                        onLogin={handleLogin}
                     />
                 )}
 
-                {screen === 'register' && (
-                    <Register
-                        setScreen={setScreen}
-                        setRole={handleRoleChange}
-                    />
+                {currentScreen === 'register' && (
+                    <Register setScreen={setScreen} />
                 )}
 
-                {screen === 'help' && (
+                {currentScreen === 'help' && (
                     <Help setScreen={setScreen} />
                 )}
 
-                {screen === 'archive' && (
+                {currentScreen === 'archive' && (
                     <Archive onPlay={playArchivedPuzzle} />
                 )}
 
-                {screen === 'archive-game' && (
+                {currentScreen === 'archive-game' && (
                     <ArchiveGame
                         key={selectedPuzzle}
                         puzzleId={selectedPuzzle}
@@ -164,29 +203,20 @@ export default function App() {
                     />
                 )}
 
-                {screen === 'leaderboard' && (
+                {currentScreen === 'leaderboard' && (
                     <Leaderboard setScreen={setScreen} />
                 )}
 
-                {screen === 'heatword' && (
+                {currentScreen === 'heatword' && (
                     <Heatword setScreen={setScreen} />
                 )}
 
-                {[
-                    'creator-overview',
-                    'creator-puzzles',
-                    'creator-editor',
-                    'creator-feedback',
-                    'admin-overview',
-                    'admin-users',
-                    'admin-puzzles',
-                    'admin-audit',
-                    'player-dashboard'
-                ].includes(screen) && (
+                {allowedWorkspace.includes(currentScreen) && (
                     <WorkspaceDemo
-                        key={role}
-                        screen={screen}
+                        key={user.role}
+                        screen={currentScreen}
                         setScreen={setScreen}
+                        refreshSession={refreshSession}
                     />
                 )}
             </main>

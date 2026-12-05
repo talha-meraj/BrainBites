@@ -1,8 +1,24 @@
 import bcrypt from 'bcryptjs';
-import User from '../models/User.js';
 import jwt from 'jsonwebtoken';
+import { readSessionToken, sessionCookieName } from '../auth/sessionToken.js';
+import Session from '../models/Session.js';
+import User from '../models/User.js';
 
 const duplicateAccountMessage = 'Username or email is already registered.';
+
+function sessionDetails(user, expiresAt) {
+    return {
+        user: {
+            id: user._id,
+            username: user.username,
+            email: user.email,
+            role: user.role,
+            active: user.active,
+            avatarInitial: user.avatarInitial
+        },
+        expiresAt
+    };
+}
 
 export const register = async (req, res) => {
     try {
@@ -124,7 +140,7 @@ export const login = async (req, res) => {
                 { username: loginValue },
                 { email: loginValue.toLowerCase() }
             ]
-        });
+        }).select('+sessionVersion');
 
         if (!user) {
             return res.status(401).json({
@@ -152,30 +168,23 @@ export const login = async (req, res) => {
             });
         }
 
-        const token = jwt.sign(
-            { userId: user._id },
-            process.env.JWT_SECRET,
-            { expiresIn: process.env.JWT_EXPIRES_IN || '1d' }
-        );
-
-        res.cookie('token', token, {
-            httpOnly: true,
-            sameSite: 'lax',
-            secure: process.env.NODE_ENV === 'production',
-            maxAge: 24 * 60 * 60 * 1000
+        const config = req.app.locals.config;
+        const exp = Math.floor(Date.now() / 1000) + config.sessionLifetime;
+        const expiresAt = new Date(exp * 1000);
+        const session = new Session({
+            userId: user._id,
+            version: user.sessionVersion ?? 0,
+            expiresAt
         });
+        const token = jwt.sign({ userId: user.id, exp }, config.jwtSecret, { jwtid: session.id });
+        await session.save();
+
+        res.cookie(sessionCookieName, token, { ...config.sessionCookie, expires: expiresAt });
 
         return res.status(200).json({
             success: true,
             message: 'Login successful.',
-            user: {
-                id: user._id,
-                username: user.username,
-                email: user.email,
-                role: user.role,
-                active: user.active,
-                avatarInitial: user.avatarInitial
-            }
+            ...sessionDetails(user, expiresAt)
         });
     } catch (error) {
         console.error('Login error:', error);
@@ -187,13 +196,22 @@ export const login = async (req, res) => {
     }
 };
 
-export const logout = (req, res) => {
-    res.clearCookie('token', {
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: process.env.NODE_ENV === 'production'
-    });
+export const logout = async (req, res) => {
+    const config = req.app.locals.config;
+    try {
+        const claims = readSessionToken(req.cookies[sessionCookieName], config.jwtSecret);
+        if (claims) {
+            await Session.deleteOne({ _id: claims.jti, userId: claims.userId });
+        }
+    } catch (error) {
+        console.error('Logout error:', error);
+        return res.status(503).json({
+            success: false,
+            message: 'Unable to log out. Please try again.'
+        });
+    }
 
+    res.clearCookie(sessionCookieName, config.sessionCookie);
     return res.status(200).json({
         success: true,
         message: 'Logout successful.'
@@ -203,13 +221,6 @@ export const logout = (req, res) => {
 export const getMe = (req, res) => {
     return res.status(200).json({
         success: true,
-        user: {
-            id: req.user._id,
-            username: req.user.username,
-            email: req.user.email,
-            role: req.user.role,
-            active: req.user.active,
-            avatarInitial: req.user.avatarInitial
-        }
+        ...sessionDetails(req.user, req.sessionExpiresAt)
     });
 };

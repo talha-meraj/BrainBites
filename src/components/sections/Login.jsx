@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import apiFetch from '../../api';
 import Tag from '../common/Tag';
 import Field from '../common/Field';
 import Button from '../common/Button';
@@ -10,9 +11,9 @@ import styles from './Login.module.css';
  * Login view connected to the BrainBites authentication API.
  *
  * @param {Function} setScreen - Router dispatcher to switch screens
- * @param {Function} setRole - Updates the authenticated user's role
+ * @param {Function} onLogin - Updates the authenticated session
  */
-export default function Login({ setScreen, setRole }) {
+export default function Login({ setScreen, onLogin }) {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
@@ -32,20 +33,11 @@ export default function Login({ setScreen, setRole }) {
         try {
             setLoading(true);
 
-            const response = await fetch(
-                'http://localhost:5000/api/auth/login',
-                {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    credentials: 'include',
-                    body: JSON.stringify({
-                        usernameOrEmail: username.trim(),
-                        password
-                    })
-                }
-            );
+            const response = await apiFetch('/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ usernameOrEmail: username.trim(), password })
+            });
 
             const data = await response.json();
 
@@ -54,18 +46,7 @@ export default function Login({ setScreen, setRole }) {
                 return;
             }
 
-            const userRole = data.user.role;
-
-            setRole(userRole);
-
-            // Send each authenticated role to its correct workspace.
-            if (userRole === 'Administrator') {
-                setScreen('admin-overview');
-            } else if (userRole === 'Creator') {
-                setScreen('creator-overview');
-            } else {
-                setScreen('player-dashboard');
-            }
+            onLogin(data);
         } catch (error) {
             console.error('Login error:', error);
             setError('Unable to connect to the server.');

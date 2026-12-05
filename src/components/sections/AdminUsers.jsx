@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
+import apiFetch from '../../api';
 import styles from './WorkspaceDemo.module.css';
 
-const API_BASE = 'http://localhost:5000';
 const ROLES = ['Guest', 'Player', 'Creator', 'Administrator'];
 
-export default function AdminUsers() {
+export default function AdminUsers({ refreshSession }) {
   const [users, setUsers] = useState([]);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('All');
@@ -21,15 +21,17 @@ export default function AdminUsers() {
     const timer = setTimeout(async () => {
       const params = new URLSearchParams({ search: query.trim(), status });
       try {
-        const response = await fetch(`${API_BASE}/api/users?${params}`, {
-          credentials: 'include',
+        const response = await apiFetch(`/users?${params}`, {
           signal: controller.signal,
         });
         const data = await response.json();
+        if (controller.signal.aborted) return;
+        if (response.status === 401 || response.status === 403) {
+          refreshSession();
+          throw new Error('Sign in with an Administrator account to manage users.');
+        }
         if (!response.ok) {
-          throw new Error(response.status === 401 || response.status === 403
-            ? 'Sign in with an Administrator account to manage users.'
-            : data.message || 'Unable to load users.');
+          throw new Error(data.message || 'Unable to load users.');
         }
         setUsers(data.users);
       } catch (requestError) {
@@ -45,27 +47,29 @@ export default function AdminUsers() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, status, refresh]);
+  }, [query, status, refresh, refreshSession]);
 
   const updateUser = async (user, action, value) => {
     setBusyId(user._id);
     setError('');
     try {
-      const response = await fetch(
-        `${API_BASE}/api/users/${encodeURIComponent(user._id)}/${action}`,
+      const response = await apiFetch(
+        `/users/${encodeURIComponent(user._id)}/${action}`,
         {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
           body: JSON.stringify(value),
         }
       );
       const data = await response.json();
-      if (!response.ok) {
-        throw new Error(response.status === 401 || response.status === 403
-          ? 'Administrator access is required to make this change.'
-          : data.message || 'Unable to update user.');
+      if (response.status === 401 || response.status === 403) {
+        refreshSession();
+        throw new Error('Administrator access is required to make this change.');
       }
+      if (!response.ok) {
+        throw new Error(data.message || 'Unable to update user.');
+      }
+      refreshSession();
       setRefresh((previous) => previous + 1);
     } catch (requestError) {
       setError(requestError.message || 'Unable to reach the server.');

@@ -1,18 +1,19 @@
 import dotenv from 'dotenv';
-import app from './app.js';
+import createApp from './app.js';
 import connectDB from './config/db.js';
+import readConfig from './config/env.js';
+import Session from './models/Session.js';
 import User from './models/User.js';
 
 dotenv.config();
 
-const PORT = process.env.PORT || 5000;
-
 const startServer = async () => {
-    await connectDB();
-    await User.init();
+    const config = readConfig();
+    await connectDB(config.mongoUri);
+    await Promise.all([User.init(), Session.init()]);
 
-    app.listen(PORT, () => {
-        console.log(`BrainBites API running on port ${PORT}`);
+    createApp(config).listen(config.port, () => {
+        console.log(`BrainBites API running on port ${config.port}`);
     });
 };
 

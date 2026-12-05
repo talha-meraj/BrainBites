@@ -3,40 +3,47 @@ import cors from 'cors';
 import authRoutes from './routes/authRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import cookieParser from 'cookie-parser';
+import mongoose from 'mongoose';
 
-const app = express();
+export default function createApp(config) {
+    const app = express();
+    app.locals.config = config;
 
-// Middleware
-app.use(cors({
-    origin: 'http://localhost:5173',
-    credentials: true
-}));
-app.use(express.json());
-app.use((error, req, res, next) => {
-    if (error.type === 'entity.parse.failed') {
-        return res.status(400).json({
-            success: false,
-            message: 'Request body must be a valid JSON object or array.'
-        });
-    }
-
-    return next(error);
-});
-app.use(cookieParser());
-
-// Authentication routes
-app.use('/api/auth', authRoutes);
-
-// User management routes
-app.use('/api/users', userRoutes);
-
-// Simple health-check endpoint
-app.get('/api/health', (req, res) => {
-    res.status(200).json({
-        success: true,
-        message: 'BrainBites API is running'
+    app.use(cors({ origin: config.corsOrigins, credentials: true }));
+    app.use('/api', (req, res, next) => {
+        const origin = req.get('Origin');
+        const host = req.get('Host');
+        // Browsers send Origin on writes. Same-origin proxies may preserve the public Host.
+        if (
+            origin && !['GET', 'HEAD', 'OPTIONS'].includes(req.method) &&
+            !config.corsOrigins.includes(origin) && origin !== `http://${host}` && origin !== `https://${host}`
+        ) {
+            return res.status(403).json({ success: false, message: 'Origin is not allowed.' });
+        }
+        return next();
     });
-});
+    app.use(express.json());
+    app.use((error, req, res, next) => {
+        if (error.type === 'entity.parse.failed') {
+            return res.status(400).json({
+                success: false,
+                message: 'Request body must be a valid JSON object or array.'
+            });
+        }
+        return next(error);
+    });
+    app.use(cookieParser());
 
+    app.use('/api/auth', authRoutes);
+    app.use('/api/users', userRoutes);
 
-export default app;
+    app.get('/api/health', (req, res) => {
+        const ready = mongoose.connection.readyState === 1;
+        res.status(ready ? 200 : 503).json({
+            success: ready,
+            message: ready ? 'BrainBites API is running' : 'Database is unavailable.'
+        });
+    });
+
+    return app;
+}

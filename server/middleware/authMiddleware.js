@@ -1,9 +1,11 @@
-import jwt from 'jsonwebtoken';
+import { readSessionToken, sessionCookieName } from '../auth/sessionToken.js';
+import Session from '../models/Session.js';
 import User from '../models/User.js';
 
 export const authenticate = async (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
     try {
-        const token = req.cookies.token;
+        const token = req.cookies[sessionCookieName];
 
         if (!token) {
             return res.status(401).json({
@@ -12,9 +14,21 @@ export const authenticate = async (req, res, next) => {
             });
         }
 
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const claims = readSessionToken(token, req.app.locals.config.jwtSecret);
+        const session = claims && await Session.findOne({
+            _id: claims.jti,
+            userId: claims.userId,
+            expiresAt: { $gt: new Date() }
+        }).select('version expiresAt');
 
-        const user = await User.findById(decoded.userId).select('-passwordHash');
+        if (!session) {
+            return res.status(401).json({
+                success: false,
+                message: 'Invalid or expired authentication.'
+            });
+        }
+
+        const user = await User.findById(claims.userId).select('-passwordHash +sessionVersion');
 
         if (!user) {
             return res.status(401).json({
@@ -30,12 +44,21 @@ export const authenticate = async (req, res, next) => {
             });
         }
 
+        if (session.version !== (user.sessionVersion ?? 0)) {
+            return res.status(401).json({
+                success: false,
+                message: 'Invalid or expired authentication.'
+            });
+        }
+
         req.user = user;
+        req.sessionExpiresAt = session.expiresAt;
         next();
     } catch (error) {
-        return res.status(401).json({
+        console.error('Authentication lookup error:', error);
+        return res.status(503).json({
             success: false,
-            message: 'Invalid or expired authentication.'
+            message: 'Unable to verify the session. Please try again.'
         });
     }
 };
