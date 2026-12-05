@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, RotateCcw } from 'lucide-react';
+import { ArrowLeft, HelpCircle, RotateCcw } from 'lucide-react';
+import Modal from '../common/Modal';
 import styles from './Heatword.module.css';
 
 const WORDS = ['BRAIN', 'PLANT', 'CLOUD', 'STONE', 'LIGHT'];
@@ -36,6 +37,7 @@ export default function Heatword({ setScreen }) {
   const [guesses, setGuesses] = useState([]);
   const [message, setMessage] = useState('');
   const [scoreNotice, setScoreNotice] = useState('');
+  const [showHelp, setShowHelp] = useState(false);
   const startedAt = useRef(Date.now());
   const submittedRef = useRef(false);
 
@@ -85,7 +87,7 @@ export default function Heatword({ setScreen }) {
   };
   useEffect(() => {
     const handler = (event) => {
-      if (event.altKey || event.ctrlKey || event.metaKey || ['INPUT', 'TEXTAREA'].includes(event.target?.tagName)) return;
+      if (showHelp || event.altKey || event.ctrlKey || event.metaKey || ['INPUT', 'TEXTAREA'].includes(event.target?.tagName)) return;
       if (/^[a-z]$/i.test(event.key)) { event.preventDefault(); input(event.key.toUpperCase()); }
       else if (event.key === 'Backspace') { event.preventDefault(); erase(); }
       else if (event.key === 'Enter') { event.preventDefault(); submit(); }
@@ -106,7 +108,10 @@ export default function Heatword({ setScreen }) {
   return <section className={styles.standardPage}>
     <header className={styles.sectionTitle}>
       <div><span className={styles.eyebrow}>DAILY CHALLENGE / WORD GAME</span><h1>Heatword</h1><p>Three guesses. Five letters. Follow the heat.</p></div>
-      <button className={styles.textButton} onClick={() => setScreen('home')}><ArrowLeft size={16} /> Back to home</button>
+      <div className={styles.headerActions}>
+        <button type="button" className={styles.textButton} onClick={() => setShowHelp(true)}><HelpCircle size={16} /> How to play</button>
+        <button type="button" className={styles.textButton} onClick={() => setScreen('home')}><ArrowLeft size={16} /> Back to home</button>
+      </div>
     </header>
     <div className={styles.gameLayout}>
       <section className={styles.boardPanel} aria-label="Heatword game">
@@ -124,7 +129,11 @@ export default function Heatword({ setScreen }) {
         </div>
         <div className={styles.actions}>{finished ? <button className={styles.primaryButton} onClick={() => restart(true)}>Next puzzle →</button> : <button className={styles.primaryButton} onClick={submit}>Submit guess →</button>}<button className={styles.textButton} onClick={() => restart(false)}><RotateCcw size={15} /> Restart</button></div>
       </section>
-      <aside className={styles.rulesPanel}><span className={styles.eyebrow}>HOW TO READ THE HEAT</span><h2>Every letter gives a clue</h2><p>Green means an exact match. A diagonal yellow tile means the letter is elsewhere in the word; its other half shows the alphabetical temperature relative to the answer letter at this position. Solid red, purple, or gray tiles show temperature when the letter isn't matched elsewhere.</p>
+    </div>
+
+    <Modal isOpen={showHelp} onClose={() => setShowHelp(false)} title="How to read the heat" maxWidth="620px">
+      <div className={styles.rulesPanel}>
+        <p>Green means an exact match. A diagonal yellow tile means the letter is elsewhere in the word; its other half shows the alphabetical temperature relative to the answer letter at this position. Solid red, purple, or gray tiles show temperature when the letter isn't matched elsewhere.</p>
         <div className={styles.legend}>{[
           ['exact', 'A', 'EXACT', 'Right letter, right position'],
           ['present-hot', 'A', 'PRESENT + HOT', 'Elsewhere in the word; one alphabet step from this position'],
@@ -136,7 +145,7 @@ export default function Heatword({ setScreen }) {
         ].map(([color, letter, label, detail]) => <div className={styles.legendItem} key={color}><span className={`${styles.legendTile} ${styles[color]}`}>{letter}</span><div><strong>{label}</strong><small>{detail}</small></div></div>)}</div>
         <p className={styles.tip}>Example: If the answer letter at this position is A, B is hot and F is warm. The diagonal's yellow half independently indicates that the guessed letter also appears elsewhere in the word.</p>
         <p className={styles.disclaimer}>Frontend demo: the answer rotates through five example words. Guesses don't require a dictionary lookup.</p>
-      </aside>
-    </div>
+      </div>
+    </Modal>
   </section>;
 }
