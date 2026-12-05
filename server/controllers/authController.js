@@ -169,14 +169,15 @@ export const login = async (req, res) => {
         }
 
         const config = req.app.locals.config;
-        const exp = Math.floor(Date.now() / 1000) + config.sessionLifetime;
+        const iat = Math.floor(Date.now() / 1000);
+        const exp = iat + config.sessionLifetime;
         const expiresAt = new Date(exp * 1000);
         const session = new Session({
             userId: user._id,
             version: user.sessionVersion ?? 0,
             expiresAt
         });
-        const token = jwt.sign({ userId: user.id, exp }, config.jwtSecret, { jwtid: session.id });
+        const token = jwt.sign({ userId: user.id, iat, exp }, config.jwtSecret, { jwtid: session.id });
         await session.save();
 
         res.cookie(sessionCookieName, token, { ...config.sessionCookie, expires: expiresAt });
