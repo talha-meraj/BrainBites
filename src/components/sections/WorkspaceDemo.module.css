@@ -18,3 +18,7 @@
     .listRow { align-items: stretch; }
     table { min-width: 560px; }
 }
+.workspaceFields { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.workspaceFields label:has(input[type="checkbox"]) { display: flex; align-items: center; }
+.workspaceFields label input[type="checkbox"] { width: auto; }
+.listRow p { overflow-wrap: anywhere; white-space: pre-wrap; }

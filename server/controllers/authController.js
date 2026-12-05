@@ -14,7 +14,8 @@ function sessionDetails(user, expiresAt) {
             email: user.email,
             role: user.role,
             active: user.active,
-            avatarInitial: user.avatarInitial
+            avatarInitial: user.avatarInitial,
+            puzzleReminders: user.puzzleReminders === true
         },
         expiresAt
     };
@@ -22,7 +23,10 @@ function sessionDetails(user, expiresAt) {
 
 export const register = async (req, res) => {
     try {
-        const { username, email, password } = req.body ?? {};
+        const { username, email, password, puzzleReminders = false } = req.body ?? {};
+        if (typeof puzzleReminders !== 'boolean') {
+            return res.status(400).json({ success: false, message: 'Puzzle reminders must be true or false.' });
+        }
 
         // Required fields
         if (![username, email, password].every((value) => typeof value === 'string' && value.length > 0)) {
@@ -85,6 +89,7 @@ export const register = async (req, res) => {
             passwordHash,
             role: 'Player',
             active: true,
+            puzzleReminders,
             avatarInitial: cleanUsername.charAt(0).toUpperCase()
         });
 
@@ -121,7 +126,10 @@ export const register = async (req, res) => {
 
 export const login = async (req, res) => {
     try {
-        const { usernameOrEmail, password } = req.body ?? {};
+        const { usernameOrEmail, password, rememberMe = true } = req.body ?? {};
+        if (typeof rememberMe !== 'boolean') {
+            return res.status(400).json({ success: false, message: 'Remember me must be true or false.' });
+        }
 
         if (
             typeof usernameOrEmail !== 'string' || !usernameOrEmail.trim() ||
@@ -180,7 +188,7 @@ export const login = async (req, res) => {
         const token = jwt.sign({ userId: user.id, iat, exp }, config.jwtSecret, { jwtid: session.id });
         await session.save();
 
-        res.cookie(sessionCookieName, token, { ...config.sessionCookie, expires: expiresAt });
+        res.cookie(sessionCookieName, token, rememberMe ? { ...config.sessionCookie, expires: expiresAt } : config.sessionCookie);
 
         return res.status(200).json({
             success: true,
@@ -225,3 +233,18 @@ export const getMe = (req, res) => {
         ...sessionDetails(req.user, req.sessionExpiresAt)
     });
 };
+
+export async function updatePreferences(req, res) {
+    const { puzzleReminders } = req.body ?? {};
+    if (typeof puzzleReminders !== 'boolean') {
+        return res.status(400).json({ success: false, message: 'Puzzle reminders must be true or false.' });
+    }
+    try {
+        const result = await User.updateOne({ _id: req.user.id, active: true, role: 'Player' }, { $set: { puzzleReminders } });
+        if (!result.matchedCount) return res.status(403).json({ success: false, message: 'A player account is required.' });
+        return res.json({ success: true, puzzleReminders });
+    } catch (error) {
+        console.error('Reminder preference update failed:', error.message);
+        return res.status(503).json({ success: false, message: 'Unable to save reminder preferences.' });
+    }
+}

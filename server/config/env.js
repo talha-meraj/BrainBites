@@ -46,6 +46,47 @@ export function readMongoUri(env = process.env) {
     return mongoUri;
 }
 
+function readMailConfig(env, production) {
+    const smtp = env.SMTP_URL?.trim();
+    if (!smtp) return null;
+
+    let smtpUrl, appUrl;
+    try {
+        smtpUrl = new URL(smtp);
+        appUrl = new URL(env.APP_PUBLIC_URL);
+    } catch {
+        throw new Error('SMTP_URL and APP_PUBLIC_URL must be valid URLs when email is enabled.');
+    }
+    const from = env.SMTP_FROM?.trim();
+    if (
+        !['smtp:', 'smtps:'].includes(smtpUrl.protocol) || !smtpUrl.hostname ||
+        !['http:', 'https:'].includes(appUrl.protocol) || (production && appUrl.protocol !== 'https:') ||
+        appUrl.username || appUrl.password || appUrl.hash || appUrl.search ||
+        !from || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(from)
+    ) {
+        throw new Error('Email requires an SMTP URL, a public app URL (HTTPS in production), and a sender email address.');
+    }
+    const reminderHour = Number(env.REMINDER_HOUR_UTC ?? 9);
+    if (!Number.isInteger(reminderHour) || reminderHour < 0 || reminderHour > 23) {
+        throw new Error('REMINDER_HOUR_UTC must be an integer from 0 to 23.');
+    }
+    const secure = smtpUrl.protocol === 'smtps:';
+    return {
+        appUrl: appUrl.href,
+        from,
+        reminderHour,
+        transport: {
+            host: smtpUrl.hostname,
+            port: Number(smtpUrl.port || (secure ? 465 : 587)),
+            secure,
+            requireTLS: production && !secure,
+            auth: smtpUrl.username ? { user: decodeURIComponent(smtpUrl.username), pass: decodeURIComponent(smtpUrl.password) } : undefined,
+            connectionTimeout: 10_000,
+            socketTimeout: 30_000
+        }
+    };
+}
+
 export default function readConfig(env = process.env) {
     const mongoUri = readMongoUri(env);
     const jwtSecret = env.JWT_SECRET;
@@ -73,6 +114,7 @@ export default function readConfig(env = process.env) {
         jwtSecret,
         sessionLifetime: parseSessionLifetime(env.JWT_EXPIRES_IN?.trim() ?? '1d', jwtSecret),
         corsOrigins,
+        mail: readMailConfig(env, production),
         sessionCookie: { httpOnly: true, sameSite, secure: production, path: '/' }
     };
 }

@@ -2,12 +2,15 @@ import express from 'express';
 import cors from 'cors';
 import authRoutes from './routes/authRoutes.js';
 import userRoutes from './routes/userRoutes.js';
+import workspaceRoutes from './routes/workspaceRoutes.js';
+import { createMailer } from './services/mail.js';
 import cookieParser from 'cookie-parser';
 import mongoose from 'mongoose';
 
 export default function createApp(config) {
     const app = express();
     app.locals.config = config;
+    app.locals.mailer = createMailer(config.mail);
 
     app.use(cors({ origin: config.corsOrigins, credentials: true }));
     app.use('/api', (req, res, next) => {
@@ -36,6 +39,7 @@ export default function createApp(config) {
 
     app.use('/api/auth', authRoutes);
     app.use('/api/users', userRoutes);
+    app.use('/api/workspace', workspaceRoutes);
 
     app.get('/api/health', (req, res) => {
         const ready = mongoose.connection.readyState === 1;

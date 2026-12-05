@@ -18,6 +18,7 @@ export default function Register({ setScreen }) {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
+    const [puzzleReminders, setPuzzleReminders] = useState(false);
     const [serverError, setServerError] = useState('');
 
     // Registration submission handler
@@ -45,7 +46,8 @@ export default function Register({ setScreen }) {
                 body: JSON.stringify({
                     username: username.trim(),
                     email: email.trim(),
-                    password
+                    password,
+                    puzzleReminders
                 })
             });
 
@@ -191,7 +193,7 @@ export default function Register({ setScreen }) {
                 {/* Puzzle Reminder Checkbox */}
                 <div className={styles.checkRow}>
                     <label className={styles.checkboxLabel}>
-                        <input type="checkbox" defaultChecked />
+                        <input type="checkbox" checked={puzzleReminders} onChange={(event) => setPuzzleReminders(event.target.checked)} />
                         {' '}Send me daily puzzle reminders
                     </label>
                 </div>

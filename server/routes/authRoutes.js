@@ -1,6 +1,7 @@
 import express from 'express';
-import { register, login, logout, getMe } from '../controllers/authController.js';
-import { authenticate } from '../middleware/authMiddleware.js';
+import { register, login, logout, getMe, updatePreferences } from '../controllers/authController.js';
+import { requestPasswordReset, resetPassword } from '../controllers/passwordController.js';
+import { authenticate, requireRole } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
@@ -20,5 +21,8 @@ router.post('/logout', logout);
 
 // GET /api/auth/me
 router.get('/me', authenticate, getMe);
+router.post('/password-reset/request', requestPasswordReset);
+router.post('/password-reset', resetPassword);
+router.patch('/preferences', authenticate, requireRole('Player'), updatePreferences);
 
 export default router;

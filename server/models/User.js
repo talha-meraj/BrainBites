@@ -45,6 +45,12 @@ const userSchema = new mongoose.Schema(
             select: false
         },
 
+        puzzleReminders: { type: Boolean, default: false },
+        lastReminderDay: { type: String, select: false },
+        passwordResetHash: { type: String, index: { sparse: true }, select: false },
+        passwordResetExpiresAt: { type: Date, select: false },
+        passwordResetRequestedAt: { type: Date, select: false },
+
         avatarInitial: {
             type: String,
             default: ''

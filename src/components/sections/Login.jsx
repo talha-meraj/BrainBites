@@ -16,6 +16,7 @@ import styles from './Login.module.css';
 export default function Login({ setScreen, onLogin }) {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
+    const [rememberMe, setRememberMe] = useState(true);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
 
@@ -36,7 +37,7 @@ export default function Login({ setScreen, onLogin }) {
             const response = await apiFetch('/auth/login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ usernameOrEmail: username.trim(), password })
+                body: JSON.stringify({ usernameOrEmail: username.trim(), password, rememberMe })
             });
 
             const data = await response.json();
@@ -138,12 +139,13 @@ export default function Login({ setScreen, onLogin }) {
                 {/* Form Utilities */}
                 <div className={styles.formBetween}>
                     <label className={styles.rememberMe}>
-                        <input type="checkbox" defaultChecked /> Remember me
+                        <input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} /> Remember me
                     </label>
 
                     <button
                         type="button"
                         className={styles.textLink}
+                        onClick={() => setScreen('password-recovery')}
                     >
                         Forgot password?
                     </button>

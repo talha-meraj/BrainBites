@@ -59,6 +59,12 @@ For a separately hosted API, set `VITE_API_BASE_URL` to its base URL before buil
 
 `JWT_EXPIRES_IN` accepts a duration such as `30m` or `1d`, or a number of seconds. The cookie and server session share that expiry. Logout revokes the current session, and suspending an account invalidates its existing sessions even after the account is restored. Sessions issued before this update require a fresh sign-in.
 
+### Password resets and reminder email
+
+- Set `SMTP_URL` to your SMTP relay connection URL, `SMTP_FROM` to the sender address, and `APP_PUBLIC_URL` to the URL users open in their browser. Production requires an HTTPS app URL and uses TLS for email transport. SMTP credentials belong in the server environment.
+- **Forgot password?** sends a single-use reset link valid for 30 minutes. A successful reset signs the account out of its existing sessions. **Remember me** keeps the login cookie across browser restarts when checked. Both cookie modes expire on the server at the configured time.
+- Players can opt in at registration and change the preference under **My progress**. With SMTP configured, the running API checks every five minutes and sends one reminder per opted-in active player per UTC day, starting at `REMINDER_HOUR_UTC` (default `9`). Failed deliveries are retried while the API is running.
+
 ## Features and navigation
 
 - **Home:** Browse the featured puzzle, puzzle library, leaderboard preview, and archive entry points. The navbar highlights **Puzzles** while the puzzle-library section is in view and **Home** when returning to the top.
@@ -101,10 +107,10 @@ The on-screen keyboard uses uniformly sized, centered letter keys and reflects t
 | --- | --- | --- |
 | **Guest** | Home, Puzzles, Archive, Leaderboard, Help, Login, Register | Browse content, play demo puzzles, read instructions, inspect rankings, and open account forms. |
 | **Player** | Player dashboard and shared puzzle pages | View sample progress statistics; use quick links to play Heatword and open the leaderboard. |
-| **Creator** | Overview, My Puzzles, Create Puzzle, Feedback | Open workspace shortcuts; search and filter sample puzzles; publish/unpublish entries locally; enter a title and instructions, preview or save a draft; mark feedback reviewed or reopen it. |
-| **Administrator** | Overview, Users, Puzzles, Score Audit | Search registered accounts, change roles, and suspend or restore accounts. Moderate sample puzzles and scores. |
+| **Creator** | Overview, My Puzzles, Create Puzzle, Feedback | Save and edit puzzle drafts with instructions and answers, publish or unpublish, and save feedback review decisions. |
+| **Administrator** | Overview, Users, Puzzles, Score Audit | Manage registered accounts, place or clear puzzle moderation holds, and record and flag scores. |
 
-Creator drafts, puzzle moderation, feedback, and score flags use temporary workspace state.
+Creator drafts, publication status, moderation, feedback, and score flags are stored in MongoDB. A moderation hold unpublishes a puzzle and prevents the creator from republishing it until an administrator clears the hold. Players can send feedback on published creator puzzles from **My progress**. Score Audit accepts an administrator-recorded score with a unique reference. Automatic gameplay results and live leaderboard integration are tracked separately under AUDIT1 item 4.
 
 ## Using the interface
 
@@ -132,8 +138,50 @@ Interactive archive puzzles, Heatword answers, leaderboard records, and workspac
 
 ## Current implementation limitations
 
-- Leaderboard results, workspace statistics, feedback, and puzzle moderation records use sample data.
-- Gameplay state and workspace edits are not persisted as user progress across sessions.
+- Leaderboard results use sample data. The home catalog and archive still use built-in puzzles.
+- Gameplay attempts do not yet persist as player progress.
+
+## AUDIT1 backend checklist
+
+1. **API configuration and startup**
+   - [x] Centralize API URLs and configure Vite's dev and preview proxies.
+   - [x] Configure allowed frontend origins for credentialed requests.
+   - [x] Validate startup settings and report MongoDB readiness.
+
+2. **Administrator setup and lockout prevention**
+   - [x] [Provision the first administrator](#first-administrator).
+   - [ ] Prevent suspending the last active administrator.
+   - [ ] Prevent demoting the last active administrator.
+
+3. **Puzzle catalog, daily challenge, and archive**
+   - [ ] Store puzzles with stable IDs and expose the published catalog through the API.
+   - [ ] Select the daily puzzle on the server and display it on Home.
+   - [ ] Load past puzzles from the catalog and wire each Play button to its puzzle.
+
+4. **Attempts, scoring, and rankings**
+   - [ ] Validate answers on the server and support saving and resuming attempts.
+   - [ ] Record completions, calculate scores and streaks, and prevent duplicate Word Scramble completions.
+   - [ ] Load the player dashboard and leaderboards from recorded results.
+
+5. **Creator tools and moderation**
+   - [x] Save and edit owned puzzle drafts, including instructions and answers.
+   - [x] Persist publication status and administrator moderation.
+   - [x] Store feedback, review decisions, and score flags.
+
+6. **Account recovery and preferences**
+   - [x] Connect Forgot password to a time-limited reset flow.
+   - [x] Make Remember me control session persistence.
+   - [x] Store reminder preferences and send daily reminders to opted-in players.
+
+7. **Role sync and session lifecycle**
+   - [x] Refresh browser roles and redirect users when workspace access changes.
+   - [x] Align cookie, JWT, and server session expiry.
+   - [x] Revoke sessions on logout and account suspension.
+
+8. **API input and error handling**
+   - [x] Return JSON `400` errors for invalid request bodies and user IDs.
+   - [x] Validate admin search parameters and treat punctuation literally.
+   - [x] Return `409` for duplicate registrations, including concurrent requests.
 
 ## Historical review findings
 

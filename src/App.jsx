@@ -5,6 +5,7 @@ import Footer from './components/layout/Footer';
 import Home from './components/sections/Home';
 import Login from './components/sections/Login';
 import Register from './components/sections/Register';
+import PasswordRecovery from './components/sections/PasswordRecovery';
 import Help from './components/sections/Help';
 import Archive from './components/sections/Archive';
 import Leaderboard from './components/sections/Leaderboard';
@@ -19,6 +20,7 @@ const workspaces = {
     Guest: []
 };
 const workspaceScreens = new Set(Object.values(workspaces).flat());
+const resetTokenFromLocation = () => new URLSearchParams(window.location.hash.slice(1)).get('reset') || '';
 
 /**
  * BrainBites Root Application Component
@@ -31,7 +33,9 @@ export default function App() {
     });
 
     // Current active screen
-    const [screen, setScreen] = useState('home');
+    const [resetToken, setResetToken] = useState(resetTokenFromLocation);
+    const [screen, setScreen] = useState(resetToken ? 'password-recovery' : 'home');
+    const [accountNotice, setAccountNotice] = useState('');
     const [selectedPuzzle, setSelectedPuzzle] = useState(null);
 
     const [session, setSession] = useState(null);
@@ -47,6 +51,16 @@ export default function App() {
     useEffect(() => {
         if (currentScreen !== screen) setScreen(currentScreen);
     }, [currentScreen, screen]);
+
+    useEffect(() => {
+        const openResetLink = () => {
+            const token = resetTokenFromLocation();
+            setResetToken(token);
+            if (token) setScreen('password-recovery');
+        };
+        window.addEventListener('hashchange', openResetLink);
+        return () => window.removeEventListener('hashchange', openResetLink);
+    }, []);
 
     const playArchivedPuzzle = (puzzleId) => {
         setSelectedPuzzle(puzzleId);
@@ -118,8 +132,17 @@ export default function App() {
     const handleLogin = (newSession) => {
         sessionCheck.current?.abort();
         setLogoutError('');
+        setAccountNotice('');
         setSession(newSession);
         setScreen(workspaces[newSession.user.role]?.[0] ?? 'home');
+    };
+
+    const exitPasswordRecovery = (notice = '') => {
+        if (resetToken) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        setResetToken('');
+        setAccountNotice(notice);
+        if (notice) refreshSession();
+        setScreen('login');
     };
 
     // Log out through the backend and clear the authenticated UI state
@@ -171,6 +194,7 @@ export default function App() {
             {/* Main Content View Switcher */}
             <main id="main-content" tabIndex={-1}>
                 {logoutError && <p role="alert">{logoutError}</p>}
+                {accountNotice && currentScreen === 'login' && <p role="status">{accountNotice}</p>}
 
                 {currentScreen === 'home' && (
                     <Home setScreen={setScreen} />
@@ -185,6 +209,10 @@ export default function App() {
 
                 {currentScreen === 'register' && (
                     <Register setScreen={setScreen} />
+                )}
+
+                {currentScreen === 'password-recovery' && (
+                    <PasswordRecovery key={resetToken || 'request'} token={resetToken} onReset={exitPasswordRecovery} onBack={() => exitPasswordRecovery()} />
                 )}
 
                 {currentScreen === 'help' && (
@@ -217,6 +245,7 @@ export default function App() {
                         screen={currentScreen}
                         setScreen={setScreen}
                         refreshSession={refreshSession}
+                        user={user}
                     />
                 )}
             </main>
