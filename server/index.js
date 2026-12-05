@@ -6,6 +6,8 @@ import scoresRouter from './routes/scores.js';
 import leaderboardRouter from './routes/leaderboard.js';
 import dashboardRouter from './routes/dashboard.js';
 import auditRouter from './routes/audit.js';
+import puzzlesRouter from './routes/puzzles.js';
+import heatwordRouter from './routes/heatword.js';
 
 dotenv.config();
 
@@ -18,6 +20,8 @@ app.use('/api/scores', scoresRouter);
 app.use('/api/leaderboard', leaderboardRouter);
 app.use('/api/dashboard', dashboardRouter);
 app.use('/api/admin/audit', auditRouter);
+app.use('/api/puzzles', puzzlesRouter);
+app.use('/api/heatword', heatwordRouter);
 
 app.get('/api/health', (req, res) => {
     res.json({
