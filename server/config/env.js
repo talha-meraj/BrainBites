@@ -38,12 +38,16 @@ function parseSessionLifetime(value, secret) {
     throw new Error('JWT_EXPIRES_IN must be a positive duration, such as 30m, 1d, or 3600 seconds.');
 }
 
-export default function readConfig(env = process.env) {
+export function readMongoUri(env = process.env) {
     const mongoUri = env.MONGODB_URI?.trim();
     if (!mongoUri || !/^mongodb(?:\+srv)?:\/\/.+/.test(mongoUri)) {
         throw new Error('MONGODB_URI must be a MongoDB connection URI.');
     }
+    return mongoUri;
+}
 
+export default function readConfig(env = process.env) {
+    const mongoUri = readMongoUri(env);
     const jwtSecret = env.JWT_SECRET;
     if (!jwtSecret?.trim()) {
         throw new Error('JWT_SECRET is required.');

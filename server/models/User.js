@@ -29,6 +29,11 @@ const userSchema = new mongoose.Schema(
             default: 'Player'
         },
 
+        bootstrapAdministrator: {
+            type: Boolean,
+            select: false
+        },
+
         active: {
             type: Boolean,
             default: true
@@ -48,6 +53,12 @@ const userSchema = new mongoose.Schema(
     {
         timestamps: true
     }
+);
+
+// Only one account can be promoted through the bootstrap command.
+userSchema.index(
+    { bootstrapAdministrator: 1 },
+    { unique: true, partialFilterExpression: { bootstrapAdministrator: true } }
 );
 
 const User = mongoose.model('User', userSchema);

@@ -33,6 +33,16 @@ npm run dev
 
 Vite proxies `/api` in development and preview. The target defaults to `http://localhost:5000`, follows `PORT` in the project environment, and can be overridden with `API_PROXY_TARGET`. Use the frontend URL printed by Vite. `GET /api/health` reports whether the API has a MongoDB connection.
 
+### First administrator
+
+Register the account you control through BrainBites, then run this command from the repository root with the same `MONGODB_URI` as the API.
+
+```bash
+npm run admin:bootstrap -- you@example.com
+```
+
+Use the email you registered. The command promotes that account and keeps its password. It skips promotion if an administrator exists or the command has already provisioned one.
+
 ## Production commands
 
 ```bash
