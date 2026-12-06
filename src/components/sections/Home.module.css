@@ -38,7 +38,7 @@
     opacity: 0.65;
 }
 
-/* Topline Row with Square Marker & Date */
+/* Topline Row with Square Marker */
 .challengeTopline {
     display: flex;
     align-items: center;
@@ -69,13 +69,6 @@
     border: 0;
     border-top: 1px solid var(--line);
     margin: 0;
-}
-
-.challengeTopline time {
-    font-family: var(--mono);
-    font-size: 0.54rem;
-    white-space: nowrap;
-    color: var(--muted);
 }
 
 .heroCopy {
@@ -207,24 +200,6 @@
 
 .quietLink:hover {
     text-decoration: underline;
-}
-
-/* Stats Footer Row */
-.heroMeta {
-    display: flex;
-    gap: 24px;
-    padding-top: 20px;
-    border-top: 1px solid var(--line);
-    font-size: 0.72rem;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-}
-
-.heroMeta span b {
-    color: var(--ink);
-    font-weight: 900;
-    margin-right: 4px;
 }
 
 /* Global Leaderboard Aside */
@@ -455,7 +430,7 @@
     color: var(--ink);
 }
 
-/* Past Archives Calendar Date Tiles */
+/* Past Archive Shortcuts */
 .pastArchives {
     max-width: var(--page-width, 1440px);
     width: calc(100% - 80px);
@@ -484,27 +459,6 @@
 .archiveTileBtn:hover {
     background: var(--surface);
     transform: translateY(-2px);
-}
-
-.archiveTileBtn>span {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding-right: 14px;
-    border-right: 1px solid var(--line);
-}
-
-.archiveTileBtn strong {
-    font-family: var(--mono);
-    font-size: 1.25rem;
-    line-height: 1;
-}
-
-.archiveTileBtn small {
-    font-size: 0.58rem;
-    font-weight: 900;
-    letter-spacing: 0.14em;
-    color: var(--muted);
 }
 
 .archiveTileBtn b {

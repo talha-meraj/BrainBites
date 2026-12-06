@@ -1,6 +1,7 @@
 import apiFetch from '../../api';
 import { useEffect, useState } from 'react';
-import { Puzzle, Search, Brain, CaseUpper } from 'lucide-react';
+import { Puzzle, Search, Brain, CaseUpper, Grid2X2 } from 'lucide-react';
+import { crosswords } from '../../data/crosswords';
 import styles from './Archive.module.css';
 
 const ICONS_BY_TYPE = {
@@ -9,6 +10,13 @@ const ICONS_BY_TYPE = {
     memory: Brain,
     scramble: CaseUpper,
 };
+
+const crosswordCards = Object.entries(crosswords).map(([id, { title, size }]) => ({
+    id,
+    title,
+    description: `Solve the across and down clues in a ${size}×${size} grid.`,
+    icon: Grid2X2,
+}));
 
 const fallbackPuzzles = [
     {
@@ -53,14 +61,15 @@ export default function Archive({ onPlay }) {
                     ['teaser', 'logic', 'memory', 'scramble'].includes(p.slug || p.type)
                 );
                 if (playable.length) {
-                    setArchivedPuzzles(
-                        playable.map((p) => ({
-                            id: p.slug || p._id,
-                            title: p.title,
-                            description: p.description,
-                            icon: ICONS_BY_TYPE[p.slug || p.type] || Puzzle,
-                        }))
+                    const missingGames = fallbackPuzzles.filter(({ id }) =>
+                        ['logic', 'memory'].includes(id) && !playable.some((p) => (p.slug || p.type) === id)
                     );
+                    setArchivedPuzzles([...playable.map((p) => ({
+                        id: p.slug || p._id,
+                        title: p.title,
+                        description: p.description,
+                        icon: ICONS_BY_TYPE[p.slug || p.type] || Puzzle,
+                    })), ...missingGames]);
                 }
             })
             .catch(() => { });
@@ -79,7 +88,7 @@ export default function Archive({ onPlay }) {
             </header>
 
             <div className={styles.archiveGrid}>
-                {archivedPuzzles.map((puzzle) => {
+                {[...archivedPuzzles, ...crosswordCards].map((puzzle) => {
                     const Icon = puzzle.icon;
                     return (
                         <article className={styles.panel} key={puzzle.id}>

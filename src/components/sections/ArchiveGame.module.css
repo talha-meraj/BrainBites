@@ -1,4 +1,6 @@
 .standardPage { max-width: var(--page-width, 1440px); width: calc(100% - 80px); margin: 44px auto 60px; color: var(--ink); }
+.standardPage.crosswordPage { max-width: 920px; }
+.crosswordPage > .gamePanel { max-width: none; }
 .sectionTitle { margin: 20px 0 28px; }
 .eyebrow { font-family: var(--mono); font-size: .65rem; font-weight: 700; letter-spacing: .16em; color: var(--muted); }
 .sectionTitle h1 { font-family: var(--display); font-size: clamp(2rem, 4vw, 2.8rem); letter-spacing: -.04em; margin: 8px 0; }

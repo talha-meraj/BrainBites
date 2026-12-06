@@ -1,6 +1,8 @@
 import apiFetch from '../../api';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, RotateCcw, Check } from 'lucide-react';
+import CrosswordGame from './MiniCrossword';
+import { crosswords } from '../../data/crosswords';
 import styles from './ArchiveGame.module.css';
 
 const fallbackQuestions = {
@@ -162,22 +164,23 @@ function MemoryGame({ symbols }) {
 }
 
 export default function ArchiveGame({ puzzleId, setScreen }) {
+    const crossword = crosswords[puzzleId];
     const initialType = gameNames[puzzleId] ? puzzleId : 'teaser';
     const [puzzleData, setPuzzleData] = useState(null);
 
     useEffect(() => {
-        if (!puzzleId) return;
+        if (!puzzleId || crossword) return;
         apiFetch(`/puzzles/${encodeURIComponent(puzzleId)}`)
             .then((res) => (res.ok ? res.json() : null))
             .then((data) => {
                 if (data?.puzzle) setPuzzleData(data.puzzle);
             })
             .catch(() => { });
-    }, [puzzleId]);
+    }, [puzzleId, crossword]);
 
     const resolvedType = puzzleData?.slug || puzzleData?.type || initialType;
     const type = gameNames[resolvedType] ? resolvedType : initialType;
-    const title = puzzleData?.title || gameNames[type];
+    const title = crossword?.title || puzzleData?.title || gameNames[type];
 
     const questionItems = puzzleData?.content?.questions?.length
         ? puzzleData.content.questions
@@ -191,10 +194,12 @@ export default function ArchiveGame({ puzzleId, setScreen }) {
         ? puzzleData.content.symbols
         : fallbackMemorySymbols;
 
-    return <section className={styles.standardPage}>
+    return <section className={crossword ? `${styles.standardPage} ${styles.crosswordPage}` : styles.standardPage}>
         <button type="button" className={styles.backButton} onClick={() => setScreen('archive')}><ArrowLeft size={17} /> Back to archive</button>
         <header className={styles.sectionTitle}><span className={styles.eyebrow}>ARCHIVE / PUZZLE</span><h1>{title}</h1><p>Practice puzzle · Playable archive</p></header>
-        {type === 'scramble' ? (
+        {crossword ? (
+            <CrosswordGame key={puzzleId} puzzle={crossword} />
+        ) : type === 'scramble' ? (
             <ScrambleGame key={puzzleData?._id || 'fallback-scramble'} words={scrambleItems} />
         ) : type === 'memory' ? (
             <MemoryGame key={puzzleData?._id || 'fallback-memory'} symbols={memoryItems} />

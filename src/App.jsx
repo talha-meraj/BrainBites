@@ -197,7 +197,7 @@ export default function App() {
                 {accountNotice && currentScreen === 'login' && <p role="status">{accountNotice}</p>}
 
                 {currentScreen === 'home' && (
-                    <Home setScreen={setScreen} />
+                    <Home setScreen={setScreen} onPlayArchived={playArchivedPuzzle} />
                 )}
 
                 {currentScreen === 'login' && (

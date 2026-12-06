@@ -42,7 +42,7 @@ const seedPuzzles = [
     },
     {
         slug: 'campus-mini-42',
-        title: 'Campus Mini #42',
+        title: 'Campus Mini',
         type: 'Mini Crossword',
         level: 'Medium',
         meta: '8-12 min',

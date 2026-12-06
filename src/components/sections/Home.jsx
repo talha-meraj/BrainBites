@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Star, Trophy, ArrowRight, Grid2X2 } from 'lucide-react';
 import Button from '../common/Button';
 import Tag from '../common/Tag';
-import { puzzles, leaderboard, pastArchives } from '../../data/initialPuzzles';
+import { puzzles, pastArchives } from '../../data/initialPuzzles';
 import styles from './Home.module.css';
 
 const formatTime = (secs) => {
@@ -24,13 +24,11 @@ const formatTime = (secs) => {
  *
  * @param {Function} setScreen - Router dispatcher to navigate to other screens
  */
-export default function Home({ setScreen }) {
+export default function Home({ setScreen, onPlayArchived }) {
     // Navigation helper
     const go = (target) => setScreen(target);
 
-    const [topPlayers, setTopPlayers] = useState(
-        leaderboard.slice(0, 3).map(([rank, player, , time]) => ({ rank, name: player, time }))
-    );
+    const [topPlayers, setTopPlayers] = useState([]);
 
     useEffect(() => {
         apiFetch('/leaderboard?category=overall&limit=3')
@@ -59,7 +57,9 @@ export default function Home({ setScreen }) {
                     const featured = data.puzzles.filter((p) =>
                         ['Word Games', 'Mini Crossword'].includes(p.type)
                     );
-                    setPuzzleList((featured.length ? featured : data.puzzles).slice(0, 4));
+                    setPuzzleList((featured.length ? featured : data.puzzles).slice(0, 4).map((puzzle) => (
+                        puzzle.slug === 'campus-mini-42' ? { ...puzzle, title: 'Campus Mini' } : puzzle
+                    )));
                 }
             })
             .catch(() => { });
@@ -71,18 +71,16 @@ export default function Home({ setScreen }) {
             <section className={styles.dailyFeature}>
                 {/* Left Column: Today's Featured Challenge */}
                 <div className={styles.dailyChallenge}>
-                    {/* Challenge Topline with Square Marker and Date */}
+                    {/* Challenge Topline */}
                     <div className={styles.challengeTopline}>
                         <span>
                             <i /> Today's challenge
                         </span>
                         <hr />
-                        <time>JUN 15, 2025</time>
                     </div>
 
                     {/* Hero Content Area */}
                     <div className={styles.heroCopy}>
-                        <span className={styles.eyebrow}>PUZZLE NO. 042</span>
                         <h1 className={styles.challengeTitle}>
                             Heat<br />Word
                         </h1>
@@ -135,24 +133,11 @@ export default function Home({ setScreen }) {
                             </button>
                         </div>
 
-                        {/* Community Metrics Strip */}
-                        <div className={styles.heroMeta}>
-                            <span>
-                                <b>327</b> solved today
-                            </span>
-                            <span>
-                                <b>4.8</b> player rating
-                            </span>
-                            <span>
-                                <b>~8 min</b> to complete
-                            </span>
-                        </div>
                     </div>
                 </div>
 
                 {/* Right Column: Global Fastest Solvers Leaderboard Aside */}
                 <aside className={styles.dailyRankings}>
-                    <span className={styles.eyebrow}>FASTEST TODAY</span>
                     <h2>Global leaderboard</h2>
                     <ol className={styles.rankingsList}>
                         {topPlayers.map((player, i) => (
@@ -192,7 +177,7 @@ export default function Home({ setScreen }) {
                         className={styles.textLink}
                         onClick={() => go('archive')}
                     >
-                        View all 124 puzzles →
+                        View all puzzles →
                     </button>
                 </div>
 
@@ -231,7 +216,6 @@ export default function Home({ setScreen }) {
                                     >
                                         {puzzle.level}
                                     </span>
-                                    <span>{puzzle.meta}</span>
                                     <button
                                         type="button"
                                         onClick={() => go('archive')}
@@ -246,7 +230,7 @@ export default function Home({ setScreen }) {
                 </div>
             </section>
 
-            {/* Past Archives Calendar Date Strip */}
+            {/* Past Archive Shortcuts */}
             <section className={styles.pastArchives}>
                 <div className={styles.sectionTitle}>
                     <div>
@@ -262,19 +246,14 @@ export default function Home({ setScreen }) {
                     </button>
                 </div>
 
-                {/* Date Tiles Grid */}
                 <div className={styles.archiveTiles}>
-                    {pastArchives.map(([day, name]) => (
+                    {pastArchives.map(([id, name]) => (
                         <button
-                            key={day}
+                            key={id}
                             type="button"
                             className={styles.archiveTileBtn}
-                            onClick={() => go('archive')}
+                            onClick={() => onPlayArchived(id)}
                         >
-                            <span>
-                                <strong>{day}</strong>
-                                <small>JUN</small>
-                            </span>
                             <b>{name}</b>
                             <ArrowRight size={16} />
                         </button>
