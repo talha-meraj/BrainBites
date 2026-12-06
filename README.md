@@ -6,7 +6,7 @@ BrainBites is a full-stack daily puzzle and brain-training web platform built wi
 
 ## Key Features
 
-- **Daily Heatword Challenge:** Server-graded 5-letter word deduction game with positional and alphabetical-temperature clues (`exact`, `present-hot`, `present-warm`, `hot`, `warm`, `cold`).
+- **Daily Heatword Challenge:** Server-graded 5-letter word deduction game with positional and alphabetical-temperature clues (`exact`, `present`, `present-hot`, `present-warm`, `hot`, `warm`, `cold`).
 - **Puzzle Library & Archive:** Published puzzle catalog with search, category filtering, and interactive archive games.
 - **Scoring, Streaks & Leaderboards:** Server-validated score calculation, daily UTC streak tracking, and live rankings across `overall`, `word`, `crossword`, and `heatword` categories.
 - **Authentication & RBAC:** HTTP-only cookie + JWT session authentication, password reset via email, opt-in daily reminders, and role-based access control (`Guest`, `Player`, `Creator`, `Administrator`).

@@ -27,7 +27,7 @@ function gradeGuess(guess, answer) {
         const temperature = distance === 1 ? 'hot' : distance <= 5 ? 'warm' : 'cold';
 
         if (remaining[guess[i]] > 0) {
-            result[i] = `present-${temperature}`;
+            result[i] = temperature === 'cold' ? 'present' : `present-${temperature}`;
             remaining[guess[i]]--;
         } else {
             result[i] = temperature;

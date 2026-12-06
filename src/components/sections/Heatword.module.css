@@ -294,12 +294,6 @@
    text-shadow: 0 1px 1px rgba(255, 255, 255, .45)
 }
 
-.present-cold {
-   background: linear-gradient(135deg, #f2a91d 50%, #85857e 50%) !important;
-   color: #171711 !important;
-   text-shadow: 0 1px 1px rgba(255, 255, 255, .45)
-}
-
 /* Uniform, centered on-screen keyboard: keys no longer stretch by row length. */
 .keyboard {
    width: 100%;

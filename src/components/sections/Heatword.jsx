@@ -135,7 +135,8 @@ export default function Heatword({ setScreen }) {
         return;
       }
 
-      setGuesses((previous) => [...previous, { word: data.guess, colors: data.colors }]);
+      const colors = data.colors.map((color) => color === 'present-cold' ? 'present' : color);
+      setGuesses((previous) => [...previous, { word: data.guess, colors }]);
       setGuess('');
       setMessage('');
       if (data.won) setWon(true);
@@ -182,7 +183,7 @@ export default function Heatword({ setScreen }) {
   });
 
   const keyboardColors = {};
-  const priority = { cold: 0, warm: 1, hot: 2, 'present-cold': 3, 'present-warm': 4, 'present-hot': 5, exact: 6 };
+  const priority = { cold: 0, warm: 1, hot: 2, present: 3, 'present-warm': 4, 'present-hot': 5, exact: 6 };
   guesses.forEach(({ word, colors }) => [...word].forEach((letter, index) => {
     const color = colors[index];
     if (!keyboardColors[letter] || priority[color] > priority[keyboardColors[letter]]) keyboardColors[letter] = color;
@@ -234,12 +235,12 @@ export default function Heatword({ setScreen }) {
 
     <Modal isOpen={showHelp} onClose={() => setShowHelp(false)} title="How to read the heat" maxWidth="620px">
       <div className={styles.rulesPanel}>
-        <p>Green means an exact match. A diagonal yellow tile means the letter is elsewhere in the word; its other half shows the alphabetical temperature relative to the answer letter at this position. Solid red, purple, or gray tiles show temperature when the letter isn't matched elsewhere.</p>
+        <p>Green means an exact match. Yellow means the letter is elsewhere in the word. A red or purple half adds a hot or warm hint for this position. Solid red, purple, or gray tiles show the temperature alone.</p>
         <div className={styles.legend}>{[
           ['exact', 'A', 'EXACT', 'Right letter, right position'],
           ['present-hot', 'A', 'PRESENT + HOT', 'Elsewhere in the word; one alphabet step from this position'],
           ['present-warm', 'A', 'PRESENT + WARM', 'Elsewhere in the word; two to five steps from this position'],
-          ['present-cold', 'A', 'PRESENT + COLD', 'Elsewhere in the word; more than five steps from this position'],
+          ['present', 'A', 'PRESENT', 'Elsewhere in the word'],
           ['hot', 'B', 'HOT', 'One alphabet step away'],
           ['warm', 'F', 'WARM', 'Two to five alphabet steps away'],
           ['cold', 'Z', 'COLD', 'More than five alphabet steps away']
