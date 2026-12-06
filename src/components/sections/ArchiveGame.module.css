@@ -30,6 +30,9 @@
 .memoryMatched { background: var(--accent); color: var(--accent-ink); }
 .result { padding: 20px 0; }
 .result p { color: var(--muted); }
+.puzzleInstructions { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 20px; }
+.answerField { display: grid; gap: 8px; }
+.answerField input { width: 100%; padding: 12px; border: 1px solid var(--ink); background: var(--surface); color: var(--ink); font: inherit; }
 button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 @media (max-width: 640px) { .standardPage { width: calc(100% - 32px); } .choiceGrid { grid-template-columns: 1fr; } .memoryGrid { gap: 8px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }

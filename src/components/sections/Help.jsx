@@ -77,8 +77,8 @@ export default function Help({ setScreen }) {
                             <summary>Heatword</summary>
                             <p>
                                 Find a five-letter word in three guesses. Green and yellow use
-                                familiar word-game rules; red-orange means one alphabet step
-                                away, and orange means within five steps.
+                                familiar word-game rules; red means one alphabet step
+                                away, and purple means two to five steps away.
                             </p>
                         </details>
                     </div>

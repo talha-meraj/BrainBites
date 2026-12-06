@@ -53,14 +53,8 @@ export default function Home({ setScreen, onPlayArchived }) {
         apiFetch('/puzzles?status=Published')
             .then((res) => (res.ok ? res.json() : null))
             .then((data) => {
-                if (data?.puzzles?.length) {
-                    const featured = data.puzzles.filter((p) =>
-                        ['Word Games', 'Mini Crossword'].includes(p.type)
-                    );
-                    setPuzzleList((featured.length ? featured : data.puzzles).slice(0, 4).map((puzzle) => (
-                        puzzle.slug === 'campus-mini-42' ? { ...puzzle, title: 'Campus Mini' } : puzzle
-                    )));
-                }
+                const featured = data?.puzzles?.filter((puzzle) => puzzle.hasAnswer) ?? [];
+                setPuzzleList([...puzzles, ...featured.slice(0, 2)]);
             })
             .catch(() => { });
     }, []);
@@ -205,7 +199,6 @@ export default function Home({ setScreen, onPlayArchived }) {
                             <div className={styles.cardBody}>
                                 <div className={styles.cardTop}>
                                     <Tag>{puzzle.type}</Tag>
-                                    <Tag tone="accent">{puzzle.status}</Tag>
                                 </div>
                                 <h3>{puzzle.title}</h3>
                                 <p>{puzzle.description}</p>
@@ -218,7 +211,7 @@ export default function Home({ setScreen, onPlayArchived }) {
                                     </span>
                                     <button
                                         type="button"
-                                        onClick={() => go('archive')}
+                                        onClick={() => onPlayArchived(puzzle.slug || puzzle._id || puzzle.id)}
                                         aria-label={`Play ${puzzle.title}`}
                                     >
                                         Play →

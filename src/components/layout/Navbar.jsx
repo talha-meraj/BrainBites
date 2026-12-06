@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import BrandMark from '../common/BrandMark';
 import styles from './Navbar.module.css';
@@ -59,18 +59,33 @@ export default function Navbar({
     // Mobile drawer open state
     const [menuOpen, setMenuOpen] = useState(false);
     const [homeSection, setHomeSection] = useState('home');
+    const header = useRef(null);
     useEffect(() => {
         if (currentScreen !== 'home') { setHomeSection('home'); return; }
+        const library = document.getElementById('puzzle-library');
+        const scrollRoot = document.scrollingElement;
+        const toolbar = header.current;
+        if (!library || !scrollRoot || !toolbar) return;
+
         const updateSection = () => {
-            const library = document.getElementById('puzzle-library');
-            if (!library) return;
-            const threshold = document.querySelector('header')?.getBoundingClientRect().height || 140;
-            setHomeSection(library.getBoundingClientRect().top <= threshold + 32 ? 'puzzles' : 'home');
+            const { top, bottom } = library.getBoundingClientRect();
+            const headerBottom = toolbar.getBoundingClientRect().bottom;
+            const visible = top < scrollRoot.clientHeight && bottom > headerBottom;
+            const remaining = scrollRoot.scrollHeight - scrollRoot.clientHeight - scrollRoot.scrollTop;
+            const atPageEnd = scrollRoot.scrollTop > 0 && remaining <= 2;
+            setHomeSection((top <= headerBottom + 48 || (atPageEnd && visible)) ? 'puzzles' : 'home');
         };
         updateSection();
+        const observer = new ResizeObserver(updateSection);
+        observer.observe(toolbar);
+        observer.observe(document.body);
         window.addEventListener('scroll', updateSection, { passive: true });
         window.addEventListener('resize', updateSection);
-        return () => { window.removeEventListener('scroll', updateSection); window.removeEventListener('resize', updateSection); };
+        return () => {
+            observer.disconnect();
+            window.removeEventListener('scroll', updateSection);
+            window.removeEventListener('resize', updateSection);
+        };
     }, [currentScreen]);
 
     // Close the drawer when navigating, and support Escape and scroll locking.
@@ -98,6 +113,7 @@ export default function Navbar({
 
     // Retrieve active role links
     const workspaceLinks = WORKSPACE_NAV_LINKS[role] || WORKSPACE_NAV_LINKS.Guest;
+    const activeLink = currentScreen === 'home' ? homeSection : currentScreen;
 
     // Handle navigation click with smooth section scrolling on Home
     const handleNavClick = (link) => {
@@ -125,7 +141,7 @@ export default function Navbar({
     };
 
     return (
-        <header className={styles.siteHeader}>
+        <header className={styles.siteHeader} ref={header}>
             {menuOpen && (
                 <button
                     type="button"
@@ -166,7 +182,8 @@ export default function Navbar({
                         <button
                             key={link.label}
                             type="button"
-                            className={`${styles.mobileNavLink} ${(currentScreen === 'home' && (link.id === 'home' || link.id === 'puzzles') ? homeSection === link.id : currentScreen === link.id) ? styles.mobileNavActive : ''}`}
+                            className={`${styles.mobileNavLink} ${activeLink === link.id ? styles.mobileNavActive : ''}`}
+                            aria-current={activeLink === link.id ? 'location' : undefined}
                             onClick={() => handleNavClick(link)}
                         >
                             {link.label}
@@ -253,7 +270,7 @@ export default function Navbar({
                 </span>
                 <nav className={styles.prototypeLinks} aria-label="Primary navigation">
                     {workspaceLinks.map((link) => {
-                        const isActive = currentScreen === 'home' && (link.id === 'home' || link.id === 'puzzles') ? homeSection === link.id : currentScreen === link.id;
+                        const isActive = activeLink === link.id;
                         return (
                             <button
                                 key={link.label}

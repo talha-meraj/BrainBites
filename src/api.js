@@ -12,6 +12,6 @@ export async function requestJson(path, { method, body, signal } = {}) {
         body: JSON.stringify(body)
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'The request failed.');
+    if (!response.ok) throw new Error(data.message || data.error || 'The request failed.');
     return data;
 }

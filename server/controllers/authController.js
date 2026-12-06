@@ -5,6 +5,7 @@ import Session from '../models/Session.js';
 import User from '../models/User.js';
 
 const duplicateAccountMessage = 'Username or email is already registered.';
+const dummyPasswordHash = bcrypt.hashSync('No account for this login', 12);
 
 function sessionDetails(user, expiresAt) {
     return {
@@ -40,17 +41,17 @@ export const register = async (req, res) => {
         const cleanEmail = email.trim().toLowerCase();
 
         // Username validation
-        if (cleanUsername.length < 3) {
+        if (cleanUsername.length < 3 || cleanUsername.length > 80) {
             return res.status(400).json({
                 success: false,
-                message: 'Username must be at least 3 characters.'
+                message: 'Username must be between 3 and 80 characters.'
             });
         }
 
         // Email validation
         const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-        if (!emailPattern.test(cleanEmail)) {
+        if (cleanEmail.length > 254 || !emailPattern.test(cleanEmail)) {
             return res.status(400).json({
                 success: false,
                 message: 'Enter a valid email address.'
@@ -58,10 +59,10 @@ export const register = async (req, res) => {
         }
 
         // Password validation
-        if (password.length < 8) {
+        if (password.length < 8 || bcrypt.truncates(password)) {
             return res.status(400).json({
                 success: false,
-                message: 'Password must be at least 8 characters.'
+                message: 'Use at least 8 characters and at most 72 bytes for your password.'
             });
         }
 
@@ -148,9 +149,10 @@ export const login = async (req, res) => {
                 { username: loginValue },
                 { email: loginValue.toLowerCase() }
             ]
-        }).select('+sessionVersion');
+        }).select('+passwordHash +sessionVersion');
 
-        if (!user) {
+        const passwordMatches = await bcrypt.compare(password, user?.passwordHash ?? dummyPasswordHash);
+        if (!user || !passwordMatches) {
             return res.status(401).json({
                 success: false,
                 message: 'Invalid username/email or password.'
@@ -161,18 +163,6 @@ export const login = async (req, res) => {
             return res.status(403).json({
                 success: false,
                 message: 'This account is suspended.'
-            });
-        }
-
-        const passwordMatches = await bcrypt.compare(
-            password,
-            user.passwordHash
-        );
-
-        if (!passwordMatches) {
-            return res.status(401).json({
-                success: false,
-                message: 'Invalid username/email or password.'
             });
         }
 

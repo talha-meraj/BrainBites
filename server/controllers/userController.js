@@ -75,6 +75,9 @@ export const updateUserStatus = async (req, res) => {
                 message: 'Active status must be true or false.'
             });
         }
+        if (!active && id.toLowerCase() === req.user.id) {
+            return res.status(409).json({ success: false, message: 'You cannot suspend your own administrator account.' });
+        }
 
         // Advance the session version in the same update as a suspension.
         const update = active
@@ -136,6 +139,9 @@ export const updateUserRole = async (req, res) => {
                 success: false,
                 message: 'Invalid user role.'
             });
+        }
+        if (role !== 'Administrator' && id.toLowerCase() === req.user.id) {
+            return res.status(409).json({ success: false, message: 'An administrator cannot change their own role.' });
         }
 
         const user = await User.findById(id);

@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import test from 'node:test';
+import mongoose from 'mongoose';
+import createApp from '../server/app.js';
+import readConfig from '../server/config/env.js';
+import rateLimit from '../server/middleware/rateLimit.js';
+import HeatwordAttempt from '../server/models/HeatwordAttempt.js';
+import User from '../server/models/User.js';
+import Session from '../server/models/Session.js';
+import Score from '../server/models/Score.js';
+import { Puzzle } from '../server/models/Puzzle.js';
+import { DailyChallenge } from '../server/models/DailyChallenge.js';
+
+const env = { JWT_SECRET: randomUUID(), MONGODB_URI: 'mongodb://127.0.0.1:27017' };
+
+test('production requires HTTPS and limits proxy trust to loopback', () => {
+    const production = { ...env, NODE_ENV: 'production', APP_PUBLIC_URL: 'https://example.test' };
+    assert.throws(() => readConfig(production), /Production requires HTTPS/);
+    assert.throws(() => readConfig({ ...production, HTTPS_BEHIND_PROXY: 'true', HOST: '0.0.0.0' }), /loopback/);
+    const config = readConfig({ ...production, HTTPS_BEHIND_PROXY: 'true' });
+    assert.equal(config.host, '127.0.0.1');
+    assert.equal(config.sessionCookie.secure, true);
+    assert.equal(config.sessionCookie.httpOnly, true);
+});
+
+test('rate-limit responses ask the caller to retry', () => {
+    const limit = rateLimit(1, 60_000);
+    const req = { ip: '127.0.0.1' };
+    let result;
+    const res = { set(key, value) { assert.equal(key, 'Retry-After'); assert.ok(Number(value) > 0); return this; },
+        status(code) { result = code; return this; }, json() {} };
+    limit(req, res, () => { result = 200; });
+    assert.equal(result, 200);
+    limit(req, res, () => assert.fail('Second request should be limited'));
+    assert.equal(result, 429);
+});
+
+test('launch API flows against a fresh local MongoDB database', async () => {
+    const dbName = `brainbites_test_${randomUUID().replaceAll('-', '')}`;
+    const config = readConfig({ ...env, MONGODB_URI: `${env.MONGODB_URI}/${dbName}` });
+    let server;
+    try {
+        await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 3000 });
+        await Promise.all([User.init(), Session.init(), HeatwordAttempt.init(), Score.init(), Puzzle.init(), DailyChallenge.init()]);
+        const today = new Date().toISOString().slice(0, 10);
+        await DailyChallenge.create({ date: today, answerWord: 'STONE', maxGuesses: 3 });
+        const app = createApp(config);
+        let resetToken;
+        app.locals.mailer = { async sendPasswordReset(email, token) {
+            if (email === 'testplayer@example.test') resetToken = token;
+        } };
+        server = app.listen(0, '127.0.0.1');
+        await once(server, 'listening');
+        const base = `http://127.0.0.1:${server.address().port}`;
+        async function call(path, { status = 200, method = 'GET', body, cookie } = {}) {
+            const response = await fetch(`${base}/api${path}`, { method, headers: {
+                ...(body !== undefined && { 'Content-Type': 'application/json' }),
+                ...(cookie && { Cookie: cookie })
+            }, body: JSON.stringify(body) });
+            const data = await response.json();
+            assert.equal(response.status, status, `${method} ${path}: ${data.error ?? data.message ?? ''}`);
+            return { data, cookie: response.headers.get('set-cookie')?.split(';')[0] };
+        }
+        const password = 'Local test password!';
+        async function account(username, role = 'Player') {
+            await call('/auth/register', { status: 201, method: 'POST', body: { username, password, email: `${username}@example.test` } });
+            if (role !== 'Player') await User.updateOne({ username }, { $set: { role } });
+            const { cookie } = await call('/auth/login', { method: 'POST', body: { usernameOrEmail: username, password } });
+            assert.ok(cookie);
+            return cookie;
+        }
+
+        await call('/health');
+        await call('/auth/me', { status: 401 });
+        await call('/auth/register', { status: 400, method: 'POST', body: { username: 'longpass', email: 'long@example.test', password: 'é'.repeat(37) } });
+        const player = await account('testplayer');
+        const creator = await account('testcreator', 'Creator');
+        const admin = await account('testadmin', 'Administrator');
+        await call('/auth/me', { cookie: player });
+        await call('/users', { cookie: player, status: 403 });
+        await call('/users', { cookie: admin });
+        const { data: administrator } = await call('/auth/me', { cookie: admin });
+        const adminId = administrator.user.id.toUpperCase();
+        await call(`/users/${adminId}/status`, { status: 409, method: 'PATCH', cookie: admin, body: { active: false } });
+        await call(`/users/${adminId}/role`, { status: 409, method: 'PATCH', cookie: admin, body: { role: 'Player' } });
+
+        const { data: draft } = await call('/workspace/creator/puzzles', { method: 'POST', status: 201, cookie: creator,
+            body: { title: 'Test riddle', instructions: 'The color of a clear daytime sky.', answer: 'Blue' } });
+        const id = draft.puzzle._id;
+        await call(`/puzzles/${id}`, { status: 404 });
+        await call(`/workspace/creator/puzzles/${id}/publication`, { method: 'PATCH', cookie: creator, body: { published: true } });
+        const { data: catalog } = await call('/puzzles?limit=1');
+        assert.equal(catalog.puzzles[0].hasAnswer, true);
+        assert.equal(catalog.puzzles[0].answer, undefined);
+        assert.equal(catalog.puzzles[0].content, undefined);
+        const { data: detail } = await call(`/puzzles/${id}`);
+        assert.equal(detail.puzzle.answer, undefined);
+        assert.equal((await call(`/puzzles/${id}/answer`, { method: 'POST', body: { answer: ' blue ' } })).data.correct, true);
+
+        const { data: attempt } = await call('/heatword/attempts', { method: 'POST', cookie: player, body: { round: 0 } });
+        assert.equal(attempt.ranked, true);
+        assert.equal(attempt.answer, null);
+        const { data: firstGuess } = await call('/heatword/guess', { method: 'POST', cookie: player,
+            body: { attemptId: attempt.id, guess: 'OXNXS', expectedGuesses: 0 } });
+        assert.deepEqual(firstGuess.guesses[0].colors, ['present-warm', 'warm', 'present-hot', 'cold', 'present']);
+        assert.equal(firstGuess.answer, null);
+        const { data: resumed } = await call('/heatword/attempts', { method: 'POST', cookie: player, body: { round: 0 } });
+        assert.equal(resumed.id, attempt.id);
+        assert.equal(resumed.guesses.length, 1);
+        const { data: win } = await call('/heatword/guess', { method: 'POST', cookie: player,
+            body: { attemptId: attempt.id, guess: 'STONE', expectedGuesses: 1 } });
+        assert.equal(win.won, true);
+        assert.ok(win.timeSeconds >= 1);
+
+        const record = () => call('/scores', { method: 'POST', cookie: player, body: { attemptId: attempt.id } });
+        const [saved, retry] = await Promise.all([record(), record()]);
+        assert.equal(saved.data.score._id, retry.data.score._id);
+        assert.equal(saved.data.stats.completedCount, 1);
+        assert.equal((await call('/leaderboard')).data.players[0].completed, 1);
+        await call(`/workspace/admin/scores/${saved.data.score._id}/flag`, { method: 'PATCH', cookie: admin, body: { flagged: true, reason: 'Test moderation' } });
+        assert.equal((await call('/leaderboard')).data.players.length, 0);
+        await call(`/admin/audit/${saved.data.score._id}/flag`, { method: 'PATCH', cookie: admin });
+        assert.equal((await call('/leaderboard')).data.players.length, 1);
+        await call('/auth/password-reset/request', { status: 202, method: 'POST', body: { email: 'testplayer@example.test' } });
+        assert.match(resetToken, /^[a-f0-9]{64}$/);
+        const newPassword = 'New local test password!';
+        await call('/auth/password-reset', { method: 'POST', body: { token: resetToken, password: newPassword } });
+        await call('/auth/me', { status: 401, cookie: player });
+        await call('/auth/password-reset', { status: 400, method: 'POST', body: { token: resetToken, password: newPassword } });
+        const { cookie: newSession } = await call('/auth/login', { method: 'POST', body: { usernameOrEmail: 'testplayer', password: newPassword } });
+        await call('/auth/logout', { method: 'POST', cookie: newSession });
+        await call('/auth/me', { status: 401, cookie: newSession });
+    } finally {
+        if (server) await new Promise((resolve) => server.close(resolve));
+        if (mongoose.connection.name === dbName && mongoose.connection.readyState === 1) await mongoose.connection.dropDatabase();
+        await mongoose.disconnect();
+    }
+});

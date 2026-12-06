@@ -1,18 +1,18 @@
-// Initial sample puzzles
+// Built-in practice puzzles featured on the home page.
 export const puzzles = [
     {
         type: "Word Games",
-        title: "Letter Ladder",
+        id: "logic",
+        title: "Logic Puzzles",
         level: "Easy",
-        status: "New",
-        description: "Transform one word into another, one letter at a time."
+        description: "Read each clue and decide what follows."
     },
     {
         type: "Mini Crossword",
-        title: "Campus Mini",
+        id: "mini-crossword",
+        title: "Mini Crossword",
         level: "Medium",
-        status: "Classic",
-        description: "A compact crossword built for a quick study break."
+        description: "Solve the across and down clues in a 5×5 grid."
     }
 ];
 

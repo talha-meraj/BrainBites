@@ -16,10 +16,10 @@ export function usePuzzleVictory(game, playerId) {
     const storageKey = `brainbites:victories:v1:${playerId ? `player:${playerId}` : 'guest'}`;
     const elapsedSeconds = useCallback(() => Math.max(1, Math.round((performance.now() - startedAt.current) / 1000)), []);
 
-    function celebrate(guesses) {
+    function celebrate(guesses, verifiedSeconds) {
         if (recorded.current) return;
         recorded.current = true;
-        const timeSeconds = elapsedSeconds();
+        const timeSeconds = verifiedSeconds ?? elapsedSeconds();
         let previous = inMemoryTotals.current[storageKey];
         try {
             previous = JSON.parse(localStorage.getItem(storageKey)) ?? previous;

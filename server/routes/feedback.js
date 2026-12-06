@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { Feedback } from '../models/Feedback.js';
 import { Puzzle } from '../models/Puzzle.js';
 import { requireAuth, requireRole } from '../middleware/authStub.js';
+import rateLimit from '../middleware/rateLimit.js';
 
 const router = express.Router();
 async function feedbackScope(user) {
@@ -15,23 +16,19 @@ async function feedbackScope(user) {
  * Creator or Administrator lists all player feedback.
  */
 router.get('/', requireAuth, requireRole('Creator', 'Administrator'), async (req, res) => {
-    try {
-        const feedback = await Feedback.find(await feedbackScope(req.user)).sort({ createdAt: -1 }).lean();
-        res.json({ feedback });
-    } catch (err) {
-        res.status(500).json({ error: err.message });
-    }
+    const feedback = await Feedback.find(await feedbackScope(req.user)).sort({ createdAt: -1 }).lean();
+    res.json({ feedback });
 });
 
 /**
  * POST /api/feedback
  * Any authenticated user can submit feedback.
  */
-router.post('/', requireAuth, async (req, res) => {
+router.post('/', requireAuth, rateLimit(20, 60_000, (req) => req.user.id), async (req, res) => {
     try {
-        const text = String(req.body.text || '').trim();
-        if (!text) {
-            return res.status(400).json({ error: 'Feedback text is required.' });
+        const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+        if (!text || text.length > 1000) {
+            return res.status(400).json({ error: 'Enter feedback up to 1,000 characters.' });
         }
 
         const puzzleId = req.body?.puzzleId ?? null;
@@ -50,7 +47,8 @@ router.post('/', requireAuth, async (req, res) => {
 
         res.status(201).json({ feedback: item });
     } catch (err) {
-        res.status(400).json({ error: err.message });
+        if (err.name !== 'ValidationError') throw err;
+        res.status(400).json({ error: 'Feedback could not be saved.' });
     }
 });
 
@@ -70,12 +68,13 @@ router.patch('/:id', requireAuth, requireRole('Creator', 'Administrator'), async
             return res.status(404).json({ error: 'Feedback not found.' });
         }
 
-        item.done = typeof req.body.done === 'boolean' ? req.body.done : !item.done;
+        item.done = typeof req.body?.done === 'boolean' ? req.body.done : !item.done;
         await item.save();
 
         res.json({ feedback: item });
     } catch (err) {
-        res.status(400).json({ error: err.message });
+        if (err.name !== 'ValidationError') throw err;
+        res.status(400).json({ error: 'Feedback could not be updated.' });
     }
 });
 

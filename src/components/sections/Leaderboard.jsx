@@ -5,8 +5,6 @@ import styles from './Leaderboard.module.css';
 
 const categories = [
     { id: 'overall', label: 'Overall' },
-    { id: 'word', label: 'Word Games' },
-    { id: 'crossword', label: 'Mini Crosswords' },
     { id: 'heatword', label: 'Heatword' },
 ];
 
@@ -50,7 +48,7 @@ export default function Leaderboard({ setScreen }) {
                 <div>
                     <span className={styles.eyebrow}>COMMUNITY RANKINGS</span>
                     <h1>Leaderboard</h1>
-                    <p className={styles.sectionDescription}>Meet the sharpest minds in BrainBites. Climb the rankings one puzzle at a time.</p>
+                    <p className={styles.sectionDescription}>Solve the daily Heatword while signed in to earn ranked points.</p>
                 </div>
             </header>
 
@@ -87,6 +85,7 @@ export default function Leaderboard({ setScreen }) {
                     <table className={styles.rankingsTable}>
                         <thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Score</th><th scope="col">Completed</th><th scope="col">Streak</th></tr></thead>
                         <tbody>
+                            {!rankedPlayers.length && !loading && <tr><td colSpan={5}>{error || 'No ranked solves yet.'}</td></tr>}
                             {rankedPlayers.map((player, index) => (
                                 <tr key={player.id}>
                                     <td className={styles.rankNumber}>{String(index + 1).padStart(2, '0')}</td>

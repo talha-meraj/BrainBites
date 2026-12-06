@@ -2,12 +2,13 @@ import { readSessionToken, sessionCookieName } from '../auth/sessionToken.js';
 import Session from '../models/Session.js';
 import User from '../models/User.js';
 
-export const authenticate = async (req, res, next) => {
+const verifySession = async (req, res, next, optional = false) => {
     res.set('Cache-Control', 'no-store');
     try {
         const token = req.cookies[sessionCookieName];
 
         if (!token) {
+            if (optional) return next();
             return res.status(401).json({
                 success: false,
                 message: 'Authentication required.'
@@ -22,6 +23,7 @@ export const authenticate = async (req, res, next) => {
         }).select('version expiresAt');
 
         if (!session) {
+            if (optional) return next();
             return res.status(401).json({
                 success: false,
                 message: 'Invalid or expired authentication.'
@@ -31,6 +33,7 @@ export const authenticate = async (req, res, next) => {
         const user = await User.findById(claims.userId).select('-passwordHash +sessionVersion');
 
         if (!user) {
+            if (optional) return next();
             return res.status(401).json({
                 success: false,
                 message: 'User account not found.'
@@ -38,6 +41,7 @@ export const authenticate = async (req, res, next) => {
         }
 
         if (!user.active) {
+            if (optional) return next();
             return res.status(403).json({
                 success: false,
                 message: 'This account is suspended.'
@@ -45,6 +49,7 @@ export const authenticate = async (req, res, next) => {
         }
 
         if (session.version !== (user.sessionVersion ?? 0)) {
+            if (optional) return next();
             return res.status(401).json({
                 success: false,
                 message: 'Invalid or expired authentication.'
@@ -62,6 +67,9 @@ export const authenticate = async (req, res, next) => {
         });
     }
 };
+
+export const authenticate = (req, res, next) => verifySession(req, res, next);
+export const authenticateOptional = (req, res, next) => verifySession(req, res, next, true);
 
 export const requireRole = (...allowedRoles) => {
     return (req, res, next) => {

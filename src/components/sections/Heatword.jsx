@@ -1,4 +1,4 @@
-import apiFetch from '../../api';
+import { requestJson } from '../../api';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, HelpCircle, RotateCcw } from 'lucide-react';
 import Modal from '../common/Modal';
@@ -12,12 +12,12 @@ const alphabetDistance = (a, b) => Math.abs(a.charCodeAt(0) - b.charCodeAt(0));
 
 export default function Heatword({ setScreen, playerId }) {
   const [round, setRound] = useState(0);
-  const [maxGuesses, setMaxGuesses] = useState(3);
+  const [attempt, setAttempt] = useState(null);
+  const [reload, setReload] = useState(0);
+  const [retryScore, setRetryScore] = useState(0);
+  const [scoreError, setScoreError] = useState(false);
   const [guess, setGuess] = useState('');
-  const [guesses, setGuesses] = useState([]);
-  const [won, setWon] = useState(false);
-  const [finished, setFinished] = useState(false);
-  const [revealedAnswer, setRevealedAnswer] = useState('');
+  const { maxGuesses = 3, guesses = [], won = false, finished = false, answer: revealedAnswer } = attempt ?? {};
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
   const [scoreNotice, setScoreNotice] = useState('');
@@ -75,45 +75,31 @@ export default function Heatword({ setScreen, playerId }) {
     const distance = alphabetDistance(letter, activeLetter);
     return distance === 0 ? styles.alphabetSelected : distance === 1 ? styles.alphabetHot : distance <= 5 ? styles.alphabetWarm : '';
   };
-  const { victory, celebrate, resetVictory, elapsedSeconds, closeVictory } = usePuzzleVictory('heatword', playerId);
-  const submittedRef = useRef(false);
+  const { victory, celebrate, resetVictory, closeVictory } = usePuzzleVictory('heatword', playerId);
 
   useEffect(() => {
-    apiFetch(`/heatword/daily?round=${round}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.maxGuesses) setMaxGuesses(data.maxGuesses);
-      })
-      .catch(() => { });
-  }, [round]);
+    const controller = new AbortController();
+    requestJson('/heatword/attempts', { method: 'POST', body: { round }, signal: controller.signal })
+      .then((data) => { if (!controller.signal.aborted) setAttempt(data); })
+      .catch((error) => { if (!controller.signal.aborted) setMessage(error.message); });
+    return () => controller.abort();
+  }, [round, reload]);
 
   useEffect(() => {
-    if (!finished || submittedRef.current) return;
-    submittedRef.current = true;
-    const timeSeconds = victory?.timeSeconds ?? elapsedSeconds();
-
-    apiFetch('/scores', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        puzzleId: `heatword-round-${round + 1}`,
-        category: 'heatword',
-        timeSeconds,
-        guessesUsed: guesses.length,
-        completed: won,
-      }),
-    })
-      .then((res) => (res.ok ? res.json() : null))
+    if (!attempt?.ranked || !attempt.won) return;
+    const controller = new AbortController();
+    requestJson('/scores', { method: 'POST', body: { attemptId: attempt.id }, signal: controller.signal })
       .then((data) => {
-        if (data?.score && won) {
-          setScoreNotice(`Saved +${data.score.points} pts · Streak: ${data.stats.currentStreak} day(s)`);
+        if (!controller.signal.aborted) {
+          setScoreNotice(data.score.flagged ? 'Score under review.' : `Saved +${data.score.points} pts · Streak: ${data.stats.currentStreak} day(s)`);
         }
       })
-      .catch(() => { });
-  }, [finished, won, guesses.length, round, victory, elapsedSeconds]);
+      .catch(() => { if (!controller.signal.aborted) setScoreError(true); });
+    return () => controller.abort();
+  }, [attempt, retryScore]);
 
   const submit = async () => {
-    if (finished || submitting) return;
+    if (!attempt || finished || submitting) return;
     if (guess.length !== 5) {
       setMessage('Enter five letters to submit your guess.');
       return;
@@ -121,41 +107,26 @@ export default function Heatword({ setScreen, playerId }) {
 
     setSubmitting(true);
     try {
-      const res = await apiFetch('/heatword/guess', {
+      const data = await requestJson('/heatword/guess', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          guess,
-          attemptNumber: guesses.length + 1,
-          round,
-        }),
+        body: { guess, attemptId: attempt.id, expectedGuesses: guesses.length },
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setMessage(data.error || 'Could not submit guess.');
-        return;
-      }
-
-      const colors = data.colors.map((color) => color === 'present-cold' ? 'present' : color);
-      setGuesses((previous) => [...previous, { word: data.guess, colors }]);
+      setAttempt(data);
       setGuess('');
       setMessage('');
-      if (data.won) {
-        setWon(true);
+      if (data.won && data.guesses.at(-1)?.word === guess) {
         setShowHelp(false);
-        celebrate(guesses.length + 1);
+        celebrate(data.guesses.length, data.timeSeconds);
       }
-      if (data.finished) setFinished(true);
-      if (data.answer) setRevealedAnswer(data.answer);
-    } catch {
-      setMessage('Unable to reach server.');
+    } catch (error) {
+      setMessage(error.message);
     } finally {
       setSubmitting(false);
     }
   };
 
   const input = (letter) => {
-    if (!finished && !submitting) {
+    if (attempt && !finished && !submitting) {
       setGuess((previous) => (previous + letter).slice(0, 5));
       setMessage('');
     }
@@ -166,15 +137,13 @@ export default function Heatword({ setScreen, playerId }) {
   const restart = (next = false) => {
     if (submitting) return;
     if (next) setRound((previous) => previous + 1);
+    else setReload((previous) => previous + 1);
+    setAttempt(null);
     setGuess('');
-    setGuesses([]);
-    setWon(false);
-    setFinished(false);
-    setRevealedAnswer('');
     setMessage('');
     setScoreNotice('');
+    setScoreError(false);
     resetVictory();
-    submittedRef.current = false;
   };
 
   useEffect(() => {
@@ -201,7 +170,7 @@ export default function Heatword({ setScreen, playerId }) {
 
   return <section className={styles.standardPage}>
     <header className={styles.sectionTitle}>
-      <div><span className={styles.eyebrow}>DAILY CHALLENGE / WORD GAME</span><h1>Heatword</h1><p>Three guesses. Five letters. Follow the heat.</p></div>
+      <div><span className={styles.eyebrow}>{round ? 'PRACTICE / WORD GAME' : 'DAILY CHALLENGE / WORD GAME'}</span><h1>Heatword</h1><p>{maxGuesses} guesses. Five letters. Follow the heat.</p></div>
       <div className={styles.headerActions}>
         <button type="button" className={styles.textButton} onClick={() => setShowHelp(true)}><HelpCircle size={16} /> How to play</button>
         <button type="button" className={styles.textButton} onClick={() => setScreen('home')}><ArrowLeft size={16} /> Back to home</button>
@@ -223,19 +192,24 @@ export default function Heatword({ setScreen, playerId }) {
           </div>
           <small className={styles.alphabetHint}>Hover or tap a letter: green = selected · red = ±1 · purple = ±2–5. Tap again to clear.</small>
         </div>
-        <div className={styles.board} role="grid" aria-label="Three five-letter guesses">
+        <div className={styles.board} role="grid" aria-label={`${maxGuesses} five-letter guesses`}>
           {rows.map((row, rowIndex) => <div className={styles.boardRow} role="row" key={rowIndex}>
             {row.map(({ letter, color }, colIndex) => <div role="gridcell" key={colIndex} aria-label={`Row ${rowIndex + 1}, letter ${colIndex + 1}: ${letter || 'empty'}${color !== 'empty' ? `, ${color}` : ''}`} className={`${styles.tile} ${styles[color]}`}>{letter}</div>)}
           </div>)}
         </div>
-        <div className={styles.status} role="status">{finished ? won ? `Solved in ${guesses.length} ${guesses.length === 1 ? 'guess' : 'guesses'}!` : `Out of guesses. The word was ${revealedAnswer}.` : message || `Guess ${guesses.length + 1} of ${maxGuesses}`}{scoreNotice ? ` — ${scoreNotice}` : ''}</div>
+        <div className={styles.status} role="status">{finished ? won ? `Solved in ${guesses.length} ${guesses.length === 1 ? 'guess' : 'guesses'}!` : `Out of guesses. The word was ${revealedAnswer}.` : message || (attempt ? `Guess ${guesses.length + 1} of ${maxGuesses}` : 'Loading puzzle…')}{scoreNotice ? ` — ${scoreNotice}` : ''}{scoreError ? ' — Score could not be saved.' : ''}</div>
         <div className={styles.keyboard} aria-label="On-screen keyboard">
           {KEY_ROWS.map((row) => <div className={styles.keyboardRow} key={row}>
-            {[...row].map((letter) => <button key={letter} disabled={finished || submitting} type="button" onClick={() => input(letter)} className={`${styles.key} ${keyboardColors[letter] ? styles[keyboardColors[letter]] : ''}`}>{letter}</button>)}
+            {[...row].map((letter) => <button key={letter} disabled={!attempt || finished || submitting} type="button" onClick={() => input(letter)} className={`${styles.key} ${keyboardColors[letter] ? styles[keyboardColors[letter]] : ''}`}>{letter}</button>)}
           </div>)}
-          <div className={styles.keyboardRow}><button className={styles.wideKey} onClick={submit} disabled={finished || submitting}>ENTER</button><button className={styles.wideKey} onClick={erase} disabled={finished || submitting}>DELETE</button></div>
+          <div className={styles.keyboardRow}><button className={styles.wideKey} onClick={submit} disabled={!attempt || finished || submitting}>ENTER</button><button className={styles.wideKey} onClick={erase} disabled={!attempt || finished || submitting}>DELETE</button></div>
         </div>
-        <div className={styles.actions}>{finished ? <button className={styles.primaryButton} onClick={() => restart(true)}>Next puzzle →</button> : <button className={styles.primaryButton} onClick={submit} disabled={submitting}>Submit guess →</button>}<button className={styles.textButton} onClick={() => restart(false)} disabled={submitting}><RotateCcw size={15} /> Restart</button></div>
+        <div className={styles.actions}>
+          {finished ? <button className={styles.primaryButton} onClick={() => restart(true)}>Next puzzle →</button> : <button className={styles.primaryButton} onClick={submit} disabled={!attempt || submitting}>Submit guess →</button>}
+          {scoreError && <button className={styles.textButton} onClick={() => { setScoreError(false); setRetryScore((previous) => previous + 1); }}>Retry saving score</button>}
+          {!finished && <button className={styles.textButton} onClick={() => restart(Boolean(attempt?.ranked))} disabled={submitting}><RotateCcw size={15} /> {attempt?.ranked ? 'Play practice round' : attempt ? 'Restart' : 'Reload puzzle'}</button>}
+          {finished && !attempt?.ranked && <button className={styles.textButton} onClick={() => restart()}><RotateCcw size={15} /> Restart</button>}
+        </div>
       </section>
     </div>
 

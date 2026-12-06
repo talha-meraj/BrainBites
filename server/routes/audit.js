@@ -1,6 +1,6 @@
 import express from 'express';
 import Score from '../models/Score.js';
-import PlayerStats from '../models/PlayerStats.js';
+import mongoose from 'mongoose';
 import { requireAuth, requireRole } from '../middleware/authStub.js';
 
 const router = express.Router();
@@ -35,25 +35,17 @@ router.get('/', async (req, res) => {
     }
 });
 
-// PATCH /api/admin/audit/:id/flag — Toggle flagged status & adjust PlayerStats
+// PATCH /api/admin/audit/:id/flag — Toggle a score's ranked eligibility.
 router.patch('/:id/flag', async (req, res) => {
     try {
-        const score = await Score.findById(req.params.id);
+        if (!mongoose.isObjectIdOrHexString(req.params.id)) return res.status(400).json({ error: 'Invalid score ID.' });
+        const score = await Score.findByIdAndUpdate(req.params.id, [{ $set: {
+            flagged: { $not: [{ $ifNull: ['$flagged', false] }] },
+            flaggedBy: req.user._id,
+            flaggedAt: new Date()
+        } }], { returnDocument: 'after', updatePipeline: true });
         if (!score) {
             return res.status(404).json({ error: 'Score record not found.' });
-        }
-
-        score.flagged = !score.flagged;
-        await score.save();
-
-        if (score.completed && score.points > 0) {
-            const stats = await PlayerStats.findOne({ userId: score.userId });
-            if (stats) {
-                const delta = score.flagged ? -score.points : score.points;
-                stats.scores[score.category] = Math.max(0, stats.scores[score.category] + delta);
-                stats.scores.overall = Math.max(0, stats.scores.overall + delta);
-                await stats.save();
-            }
         }
 
         res.json({

@@ -144,12 +144,17 @@ const seedFeedback = [
 ];
 
 async function runSeed() {
+    if (process.env.NODE_ENV === 'production' || !process.argv.includes('--demo')) {
+        throw new Error('Seeding is only available for a demo database. Pass --demo explicitly.');
+    }
     await mongoose.connect(readMongoUri());
-    await PlayerStats.deleteMany({});
-    await Score.deleteMany({});
-    await Puzzle.deleteMany({});
-    await DailyChallenge.deleteMany({});
-    await Feedback.deleteMany({});
+    if (!/[-_]demo$/i.test(mongoose.connection.name)) {
+        throw new Error('Use a separate MongoDB database with a name ending in _demo or -demo.');
+    }
+    const collections = [PlayerStats, Score, Puzzle, DailyChallenge, Feedback];
+    if ((await Promise.all(collections.map((model) => model.exists({})))).some(Boolean)) {
+        throw new Error('Choose an empty demo database. Existing records were preserved.');
+    }
 
     await PlayerStats.insertMany(seedPlayers);
     await Score.insertMany(seedScores);

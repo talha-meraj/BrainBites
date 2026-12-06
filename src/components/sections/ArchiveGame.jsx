@@ -1,5 +1,5 @@
-import apiFetch from '../../api';
-import { useEffect, useRef, useState } from 'react';
+import { requestJson } from '../../api';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, RotateCcw, Check } from 'lucide-react';
 import CrosswordGame from './MiniCrossword';
 import { crosswords } from '../../data/crosswords';
@@ -26,51 +26,11 @@ const fallbackScrambleWords = [
 const fallbackMemorySymbols = ['◆', '●', '▲', '■', '★', '✦'];
 const gameNames = { teaser: 'Daily Brain Teaser', logic: 'Logic Puzzles', memory: 'Memory Match', scramble: 'Word Scramble' };
 
-function useSubmitScore({ puzzleId, finished, guessesUsed = 0 }) {
-    const [scoreNotice, setScoreNotice] = useState('');
-    const startedAt = useRef(Date.now());
-    const submittedRef = useRef(false);
-
-    useEffect(() => {
-        if (!finished || submittedRef.current) return;
-        submittedRef.current = true;
-        const timeSeconds = Math.max(1, Math.round((Date.now() - startedAt.current) / 1000));
-
-        apiFetch('/scores', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                puzzleId,
-                category: 'word',
-                timeSeconds,
-                guessesUsed,
-                completed: true,
-            }),
-        })
-            .then((res) => (res.ok ? res.json() : null))
-            .then((data) => {
-                if (data?.score) {
-                    setScoreNotice(`Saved +${data.score.points} pts · Streak: ${data.stats.currentStreak} day(s)`);
-                }
-            })
-            .catch(() => { });
-    }, [finished, puzzleId, guessesUsed]);
-
-    const resetTracker = () => {
-        startedAt.current = Date.now();
-        submittedRef.current = false;
-        setScoreNotice('');
-    };
-
-    return { scoreNotice, resetTracker };
-}
-
 function QuestionGame({ type, items }) {
     const [index, setIndex] = useState(0);
     const [choice, setChoice] = useState(null);
     const [score, setScore] = useState(0);
     const finished = index === items.length;
-    const { scoreNotice, resetTracker } = useSubmitScore({ puzzleId: type, finished, guessesUsed: items.length });
     const question = items[index];
     const submit = (value) => {
         if (choice !== null) return;
@@ -78,9 +38,9 @@ function QuestionGame({ type, items }) {
         if (value === question.answer) setScore((previous) => previous + 1);
     };
     const next = () => { setIndex((previous) => previous + 1); setChoice(null); };
-    const reset = () => { setIndex(0); setChoice(null); setScore(0); resetTracker(); };
+    const reset = () => { setIndex(0); setChoice(null); setScore(0); };
     return <div className={styles.gamePanel}>
-        {finished ? <div className={styles.result}><h2>Round complete!</h2><p>You answered {score} of {items.length} correctly.{scoreNotice ? ` (${scoreNotice})` : ''}</p><button className={styles.primaryButton} onClick={reset}><RotateCcw size={16} /> Play again</button></div> : <>
+        {finished ? <div className={styles.result}><h2>Round complete!</h2><p>You answered {score} of {items.length} correctly.</p><button className={styles.primaryButton} onClick={reset}><RotateCcw size={16} /> Play again</button></div> : <>
             <div className={styles.meta}>QUESTION {index + 1} OF {items.length} <span>Score: {score}</span></div>
             <h2>{question.question}</h2>
             <div className={styles.choiceGrid}>
@@ -100,7 +60,6 @@ function ScrambleGame({ words }) {
     const [solved, setSolved] = useState(0);
     const current = words[index];
     const finished = index >= words.length;
-    const { scoreNotice, resetTracker } = useSubmitScore({ puzzleId: 'scramble', finished, guessesUsed: words.length });
     const correct = !finished && tiles.join('') === current.word;
     const swap = (position) => {
         if (checked && correct) return;
@@ -114,9 +73,9 @@ function ScrambleGame({ words }) {
         setSelected(null); setChecked(false);
     };
     const next = () => { const nextIndex = index + 1; setIndex(nextIndex); if (nextIndex < words.length) setTiles(words[nextIndex].shuffled.split('')); setChecked(false); setSelected(null); };
-    const reset = () => { setIndex(0); setTiles(words[0].shuffled.split('')); setSelected(null); setChecked(false); setSolved(0); resetTracker(); };
+    const reset = () => { setIndex(0); setTiles(words[0].shuffled.split('')); setSelected(null); setChecked(false); setSolved(0); };
     return <div className={styles.gamePanel}>
-        {finished ? <div className={styles.result}><h2>All words solved!</h2><p>You completed {solved} of {words.length} words.{scoreNotice ? ` (${scoreNotice})` : ''}</p><button className={styles.primaryButton} onClick={reset}><RotateCcw size={16} /> Play again</button></div> : <>
+        {finished ? <div className={styles.result}><h2>All words solved!</h2><p>You completed {solved} of {words.length} words.</p><button className={styles.primaryButton} onClick={reset}><RotateCcw size={16} /> Play again</button></div> : <>
             <div className={styles.meta}>WORD {index + 1} OF {words.length}</div>
             <h2>Arrange the letters</h2><p className={styles.hint}>Clue: {current.clue}</p>
             <div className={styles.tiles} aria-label="Letter tiles">
@@ -140,7 +99,6 @@ function MemoryGame({ symbols }) {
     const [moves, setMoves] = useState(0);
     const locked = flipped.length === 2;
     const finished = matched.length === deck.length;
-    const { scoreNotice, resetTracker } = useSubmitScore({ puzzleId: 'memory', finished, guessesUsed: moves });
     useEffect(() => {
         if (!locked) return undefined;
         const [a, b] = flipped;
@@ -153,45 +111,82 @@ function MemoryGame({ symbols }) {
         setFlipped((previous) => [...previous, position]);
         if (flipped.length === 1) setMoves((previous) => previous + 1);
     };
-    const reset = () => { setDeck(buildDeck(symbols)); setFlipped([]); setMatched([]); setMoves(0); resetTracker(); };
+    const reset = () => { setDeck(buildDeck(symbols)); setFlipped([]); setMatched([]); setMoves(0); };
     return <div className={styles.gamePanel}>
         <div className={styles.meta}>PAIRS {matched.length / 2} / {symbols.length}<span>Moves: {moves}</span></div>
         <h2>Find the matching pairs</h2><p className={styles.hint}>Flip two cards at a time and remember their positions.</p>
         <div className={styles.memoryGrid}>{deck.map((card, position) => { const visible = flipped.includes(position) || matched.includes(position); return <button key={card.id} type="button" className={`${styles.memoryCard} ${visible ? styles.memoryRevealed : ''} ${matched.includes(position) ? styles.memoryMatched : ''}`} onClick={() => flip(position)} aria-label={visible ? `Card ${position + 1}: ${card.symbol}` : `Hidden card ${position + 1}`} aria-pressed={visible} disabled={matched.includes(position)}>{visible ? card.symbol : '?'}</button>; })}</div>
-        {finished && <div className={styles.feedback} role="status"><Check size={18} /> All pairs found in {moves} moves!{scoreNotice ? ` (${scoreNotice})` : ''}</div>}
+        {finished && <div className={styles.feedback} role="status"><Check size={18} /> All pairs found in {moves} moves!</div>}
         <button className={styles.secondaryButton} onClick={reset}><RotateCcw size={16} /> New game</button>
     </div>;
+}
+
+function WrittenPuzzle({ puzzle }) {
+    const [answer, setAnswer] = useState('');
+    const [message, setMessage] = useState('');
+    const [pending, setPending] = useState(false);
+    const [solved, setSolved] = useState(false);
+
+    async function check(event) {
+        event.preventDefault();
+        if (!answer.trim() || pending || solved) return;
+        setPending(true);
+        try {
+            const { correct } = await requestJson(`/puzzles/${puzzle._id}/answer`, { method: 'POST', body: { answer } });
+            setSolved(correct);
+            setMessage(correct ? 'Puzzle solved!' : 'Try another answer.');
+        } catch (error) {
+            setMessage(error.message);
+        } finally {
+            setPending(false);
+        }
+    }
+
+    return <form className={styles.gamePanel} onSubmit={check}>
+        <p className={styles.puzzleInstructions}>{puzzle.description}</p>
+        <label className={styles.answerField}>Your answer
+            <input value={answer} onChange={(event) => { setAnswer(event.target.value); setMessage(''); }} maxLength={1000} readOnly={solved} />
+        </label>
+        <button type="submit" className={styles.primaryButton} disabled={!answer.trim() || pending || solved}>{pending ? 'Checking…' : 'Check answer'}</button>
+        {message && <p className={styles.feedback} role="status">{message}</p>}
+    </form>;
 }
 
 export default function ArchiveGame({ puzzleId, setScreen, playerId }) {
     const crossword = crosswords[puzzleId];
     const initialType = gameNames[puzzleId] ? puzzleId : 'teaser';
     const [puzzleData, setPuzzleData] = useState(null);
+    const [loadError, setLoadError] = useState('');
 
     useEffect(() => {
         if (!puzzleId || crossword) return;
-        apiFetch(`/puzzles/${encodeURIComponent(puzzleId)}`)
-            .then((res) => (res.ok ? res.json() : null))
-            .then((data) => {
-                if (data?.puzzle) setPuzzleData(data.puzzle);
-            })
-            .catch(() => { });
+        const controller = new AbortController();
+        requestJson(`/puzzles/${encodeURIComponent(puzzleId)}`, { signal: controller.signal })
+            .then(({ puzzle }) => setPuzzleData(puzzle))
+            .catch((error) => { if (!controller.signal.aborted) setLoadError(error.message); });
+        return () => controller.abort();
     }, [puzzleId, crossword]);
 
-    const resolvedType = puzzleData?.slug || puzzleData?.type || initialType;
+    const resolvedType = gameNames[puzzleData?.slug] ? puzzleData.slug : puzzleData?.type || initialType;
     const type = gameNames[resolvedType] ? resolvedType : initialType;
-    const title = crossword?.title || puzzleData?.title || gameNames[type];
+    const hasFallback = Boolean(gameNames[puzzleId]);
+    const title = crossword?.title || puzzleData?.title || (hasFallback ? gameNames[type] : 'Puzzle');
 
-    const questionItems = puzzleData?.content?.questions?.length
-        ? puzzleData.content.questions
+    const { questions, words, symbols } = puzzleData?.content ?? {};
+    const questionItems = Array.isArray(questions) && questions.length && questions.every((item) => (
+        typeof item?.question === 'string' && typeof item.explanation === 'string' && (type === 'logic'
+            ? typeof item.answer === 'boolean'
+            : Array.isArray(item.options) && item.options.every((option) => typeof option === 'string') &&
+                Number.isInteger(item.answer) && item.answer >= 0 && item.answer < item.options.length)
+    )) ? questions
         : fallbackQuestions[type] || fallbackQuestions.teaser;
 
-    const scrambleItems = puzzleData?.content?.words?.length
-        ? puzzleData.content.words
+    const scrambleItems = Array.isArray(words) && words.length && words.every((item) => (
+        typeof item?.word === 'string' && typeof item.shuffled === 'string' && typeof item.clue === 'string'
+    )) ? words
         : fallbackScrambleWords;
 
-    const memoryItems = puzzleData?.content?.symbols?.length
-        ? puzzleData.content.symbols
+    const memoryItems = Array.isArray(symbols) && symbols.length && symbols.every((symbol) => typeof symbol === 'string') ? symbols
         : fallbackMemorySymbols;
 
     return <section className={crossword ? `${styles.standardPage} ${styles.crosswordPage}` : styles.standardPage}>
@@ -199,6 +194,10 @@ export default function ArchiveGame({ puzzleId, setScreen, playerId }) {
         <header className={styles.sectionTitle}><span className={styles.eyebrow}>ARCHIVE / PUZZLE</span><h1>{title}</h1><p>Practice puzzle · Playable archive</p></header>
         {crossword ? (
             <CrosswordGame key={puzzleId} puzzle={crossword} playerId={playerId} />
+        ) : puzzleData?.hasAnswer ? (
+            <WrittenPuzzle key={puzzleData._id} puzzle={puzzleData} />
+        ) : !puzzleData && !hasFallback ? (
+            <p role="status">{loadError || 'Loading puzzle…'}</p>
         ) : type === 'scramble' ? (
             <ScrambleGame key={puzzleData?._id || 'fallback-scramble'} words={scrambleItems} />
         ) : type === 'memory' ? (

@@ -1,75 +1,47 @@
 import express from 'express';
 import Score from '../models/Score.js';
-import PlayerStats from '../models/PlayerStats.js';
-import { requireAuth } from '../middleware/authStub.js';
-import { calculatePoints, computeNextStreak, getTodayUTC } from '../utils/scoring.js';
+import HeatwordAttempt from '../models/HeatwordAttempt.js';
+import { authenticate } from '../middleware/authMiddleware.js';
+import rateLimit from '../middleware/rateLimit.js';
+import { calculatePoints } from '../utils/scoring.js';
+import { rankedStatsFor } from '../utils/rankedStats.js';
 
 const router = express.Router();
-const VALID_CATEGORIES = ['word', 'crossword', 'heatword'];
 
-// POST /api/scores — Record a completed puzzle & update player stats/streak
-router.post('/', requireAuth, async (req, res) => {
-    try {
-        const { puzzleId, category, guessesUsed = 0, timeSeconds = 0, completed = true } = req.body;
-
-        if (!puzzleId || !VALID_CATEGORIES.includes(category)) {
-            return res.status(400).json({ error: 'Valid puzzleId and category (word, crossword, heatword) are required.' });
-        }
-
-        // Prevent duplicate daily submissions for the daily Heatword challenge
-        if (puzzleId === 'heatword-daily') {
-            const startOfDay = new Date(`${getTodayUTC()}T00:00:00.000Z`);
-            const existing = await Score.findOne({
-                userId: req.user.id,
-                puzzleId: 'heatword-daily',
-                createdAt: { $gte: startOfDay },
-            });
-            if (existing) {
-                return res.status(409).json({ error: 'Daily Heatword score already submitted today.' });
-            }
-        }
-
-        const points = calculatePoints({ category, guessesUsed, timeSeconds, completed });
-
-        const score = await Score.create({
-            userId: req.user.id,
-            username: req.user.username,
-            puzzleId,
-            category,
-            points,
-            timeSeconds,
-            guessesUsed,
-            completed,
-        });
-
-        let stats = await PlayerStats.findOne({ userId: req.user.id });
-        if (!stats) {
-            stats = new PlayerStats({ userId: req.user.id, username: req.user.username });
-        }
-
-        stats.username = req.user.username;
-
-        if (completed) {
-            stats.completedCount += 1;
-            stats.scores[category] += points;
-            stats.scores.overall += points;
-
-            if (timeSeconds > 0 && (stats.bestTimeSeconds === null || timeSeconds < stats.bestTimeSeconds)) {
-                stats.bestTimeSeconds = timeSeconds;
-            }
-
-            const streakUpdate = computeNextStreak(stats.lastPlayedDate, stats.currentStreak, stats.longestStreak);
-            stats.currentStreak = streakUpdate.currentStreak;
-            stats.longestStreak = streakUpdate.longestStreak;
-            stats.lastPlayedDate = streakUpdate.lastPlayedDate;
-        }
-
-        await stats.save();
-        res.status(201).json({ score, stats });
-    } catch (err) {
-        console.error('Error saving score:', err);
-        res.status(500).json({ error: 'Failed to save score.' });
+router.post('/', rateLimit(30, 60_000), authenticate, async (req, res) => {
+    const { attemptId } = req.body ?? {};
+    if (typeof attemptId !== 'string' || !/^[a-f0-9-]{36}$/.test(attemptId)) {
+        return res.status(400).json({ error: 'A verified daily Heatword attempt is required.' });
     }
+    const attempt = await HeatwordAttempt.findOne({ _id: attemptId, userId: req.user.id,
+        rankedKey: { $exists: true }, won: true, finishedAt: { $exists: true }, expiresAt: { $gt: new Date() } }).lean();
+    if (!attempt) return res.status(404).json({ error: 'No eligible daily Heatword win was found.' });
+
+    const timeSeconds = Math.max(1, Math.round((attempt.finishedAt - attempt.startedAt) / 1000));
+    const guessesUsed = attempt.guesses.length;
+    const category = 'heatword';
+    const reference = `heatword:${attempt.rankedKey}`;
+    const match = { reference, userId: req.user.id, verified: true };
+    const fields = {
+        username: req.user.username,
+        puzzleId: 'heatword-daily',
+        category,
+        points: calculatePoints({ category, guessesUsed, timeSeconds }),
+        timeSeconds,
+        guessesUsed,
+        completed: true,
+        challengeDate: attempt.date
+    };
+
+    let score;
+    try {
+        score = await Score.findOneAndUpdate(match, { $setOnInsert: fields }, { upsert: true, returnDocument: 'after' });
+    } catch (error) {
+        if (error.code !== 11000) throw error;
+        score = await Score.findOne(match);
+        if (!score) throw error;
+    }
+    return res.json({ score, stats: await rankedStatsFor(req.user) });
 });
 
 export default router;

@@ -5,7 +5,7 @@ import User from '../models/User.js';
 import { Feedback } from '../models/Feedback.js';
 import { Puzzle } from '../models/Puzzle.js';
 import Score from '../models/Score.js';
-import PlayerStats from '../models/PlayerStats.js';
+import rateLimit from '../middleware/rateLimit.js';
 
 const router = express.Router();
 const publishedPuzzles = { status: 'Published', blocked: { $ne: true } };
@@ -96,7 +96,7 @@ router.get('/feedback-puzzles', requireRole('Player'), async (req, res) => {
     res.json({ puzzles: puzzles.map(puzzleView) });
 });
 
-router.post('/feedback-puzzles/:id/feedback', requireRole('Player'), async (req, res) => {
+router.post('/feedback-puzzles/:id/feedback', requireRole('Player'), rateLimit(20, 60_000, (req) => req.user.id), async (req, res) => {
     const message = text(req.body?.text, 2000);
     if (!message) return fail(res, 400, 'Enter feedback up to 2,000 characters.');
     const puzzle = await Puzzle.findOne({ _id: req.params.id, ...publishedPuzzles }).select('owner creatorId');
@@ -138,7 +138,7 @@ router.post('/admin/scores', async (req, res) => {
     const { puzzleId, points } = req.body ?? {};
     const reference = text(req.body?.reference, 120);
     const username = text(req.body?.username, 256);
-    if (!reference || !username || !mongoose.isObjectIdOrHexString(puzzleId) || !Number.isSafeInteger(points) || points < 0) {
+    if (!reference || reference.startsWith('heatword:') || !username || !mongoose.isObjectIdOrHexString(puzzleId) || !Number.isSafeInteger(points) || points < 0) {
         return fail(res, 400, 'Enter a reference, player username, puzzle, and a nonnegative whole-number score.');
     }
     const [player, puzzle] = await Promise.all([
@@ -163,12 +163,7 @@ router.patch('/admin/scores/:id/flag', async (req, res) => {
         return fail(res, 400, 'Provide a reason up to 1,000 characters when flagging a score.');
     }
     const update = { flagged, flagReason: flagged ? reason : '', flaggedBy: req.user.id, flaggedAt: new Date() };
-    const previous = await Score.findOneAndUpdate({ _id: req.params.id, flagged: { $ne: flagged } }, { $set: update });
-    if (previous?.completed && previous.points > 0) {
-        const delta = flagged ? -previous.points : previous.points;
-        await PlayerStats.updateOne({ userId: previous.userId }, { $inc: { [`scores.${previous.category}`]: delta, 'scores.overall': delta } });
-    }
-    const score = await Score.findById(req.params.id)
+    const score = await Score.findByIdAndUpdate(req.params.id, { $set: update }, { returnDocument: 'after' })
         .populate('puzzle', 'title').populate('player', 'username');
     if (!score) return fail(res, 404, 'Score not found.');
     res.json({ score });

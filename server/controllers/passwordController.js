@@ -33,9 +33,10 @@ export async function requestPasswordReset(req, res) {
         ).select('email');
 
         if (user) {
-            void mailer.sendPasswordReset(user.email, token).catch(error => {
+            const delivery = mailer.sendPasswordReset(user.email, token).catch(error => {
                 console.error('Password reset delivery failed:', error.code ?? 'SMTP error');
             });
+            req.app.locals.defer?.(delivery);
         }
         return res.status(202).json({ success: true, message: resetMessage });
     } catch (error) {

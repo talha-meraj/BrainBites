@@ -8,7 +8,7 @@ BrainBites is a full-stack daily puzzle and brain-training web platform built wi
 
 - **Daily Heatword Challenge:** Server-graded 5-letter word deduction game with positional and alphabetical-temperature clues (`exact`, `present`, `present-hot`, `present-warm`, `hot`, `warm`, `cold`).
 - **Puzzle Library & Archive:** Published puzzle catalog with search, category filtering, and interactive archive games.
-- **Scoring, Streaks & Leaderboards:** Server-validated score calculation, daily UTC streak tracking, and live rankings across `overall`, `word`, `crossword`, and `heatword` categories.
+- **Scoring, Streaks & Leaderboards:** Verified daily Heatword wins earn ranked points and count toward UTC streaks. Archive games and Heatword practice rounds are available for practice.
 - **Authentication & RBAC:** HTTP-only cookie + JWT session authentication, password reset via email, opt-in daily reminders, and role-based access control (`Guest`, `Player`, `Creator`, `Administrator`).
 - **Creator Studio:** Draft, edit, preview, publish/unpublish puzzles, and review player feedback.
 - **Admin Moderation & Audit:** User search/suspension/role management, puzzle moderation holds, and score flagging with automatic leaderboard adjustments.
@@ -32,7 +32,7 @@ BrainBites is a full-stack daily puzzle and brain-training web platform built wi
 
 ### Prerequisites
 
-- **Node.js** (v18+ recommended) and **npm**
+- **Node.js 24 LTS** and **npm**
 - **MongoDB** (local instance or MongoDB Atlas URI)
 
 ### Installation & Local Development
@@ -52,9 +52,9 @@ BrainBites is a full-stack daily puzzle and brain-training web platform built wi
    node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
    ```
 
-3. **(Optional) Seed initial puzzles and leaderboard data:**
+3. **(Optional) Seed an empty demo database.** Set `MONGODB_URI` to a separate database whose name ends with `_demo` or `-demo`, then run:
    ```bash
-   node server/seed.js
+   node server/seed.js --demo
    ```
 
 4. **Start the backend API server:**
@@ -67,7 +67,7 @@ BrainBites is a full-stack daily puzzle and brain-training web platform built wi
    ```bash
    npm run dev
    ```
-   Vite proxies `/api` requests to `http://localhost:5000` (or `API_PROXY_TARGET`).
+   Vite proxies `/api` requests to `http://127.0.0.1:5000` (or `API_PROXY_TARGET`).
 
 ### Provisioning the First Administrator
 
@@ -82,10 +82,22 @@ BrainBites is a full-stack daily puzzle and brain-training web platform built wi
 
 ```bash
 npm run build
-npm run preview
+npm start
 ```
 
-For production deployments, set `NODE_ENV=production` behind HTTPS. If hosting the frontend and API on separate origins, configure `VITE_API_BASE_URL` at build time, list allowed origins in `CORS_ORIGINS`, and set `SESSION_COOKIE_SAME_SITE=none`.
+Before starting, set `NODE_ENV=production`, `APP_PUBLIC_URL` to the public HTTPS origin, `MONGODB_URI` to the deployment database, and `JWT_SECRET` to a random secret of at least 32 bytes. Express serves the built frontend and `/api` on the same origin. Leave `VITE_API_BASE_URL` unset for this deployment.
+
+- **Direct TLS.** Set `TLS_CERT_FILE` and `TLS_KEY_FILE` to the certificate chain and private key. Set `HOST` and `PORT` to the address and port you intend to serve. For public use, the hostname on the certificate must match `APP_PUBLIC_URL`, and the certificate must be trusted by clients.
+- **Reverse proxy.** Keep `HOST=127.0.0.1` and set `HTTPS_BEHIND_PROXY=true`. Terminate TLS at a proxy on the same host and overwrite incoming forwarded headers with the actual client address and HTTPS protocol. Configure plain HTTP to redirect to the fixed HTTPS origin at the proxy.
+- **Verification.** Run `npm test` with local MongoDB on `127.0.0.1:27017`. Tests create and remove a disposable database. Run `npm audit` with registry access, verify `/api/health` over HTTPS, and test account recovery with the configured SMTP service if email is enabled. The built-in rate limits are per server process. Deploy a shared limiter at the proxy before scaling to multiple instances.
+
+### Vercel
+
+Import the repository root as a Vite project and select Node.js 24. `vercel.json` builds the frontend into `dist` and routes `/api/*` to the Express function on the same HTTPS origin. Vercel manages the certificate.
+
+Set `MONGODB_URI` to a MongoDB server that the function can reach, and set a persistent random `JWT_SECRET` of at least 32 bytes. Configure these separately for Production and Preview, with a separate preview database. Keep Vercel system environment variables enabled so the function can select the right HTTPS URL. `APP_PUBLIC_URL` can override that URL, such as for password-reset links on a custom domain. If using account recovery, configure `SMTP_URL` and `SMTP_FROM` for that environment.
+
+After deployment, verify `/api/health`, sign-in, and a ranked Heatword solve on the hosted URL. For a legacy database, run the existing workspace migration once through the standalone server before switching traffic. The built-in rate limits apply per function instance. Daily reminder emails need a separate scheduled job on Vercel.
 
 ---
 
@@ -97,11 +109,14 @@ For production deployments, set `NODE_ENV=production` behind HTTPS. If hosting t
 | `JWT_SECRET` | Yes | — | Secret key used to sign session tokens |
 | `JWT_EXPIRES_IN` | No | `1d` | Token & cookie lifetime (e.g., `30m`, `1d`, or seconds) |
 | `PORT` | No | `5000` | Port for the Express API server |
+| `HOST` | No | `127.0.0.1` | Address the server binds to |
+| `TLS_CERT_FILE`, `TLS_KEY_FILE` | Direct TLS | | Certificate chain and private key paths |
+| `HTTPS_BEHIND_PROXY` | Proxy TLS | `false` | Accept HTTPS forwarding from a loopback reverse proxy |
 | `CORS_ORIGINS` | No | Localhost origins | Comma-separated allowed HTTP(S) origins |
 | `SESSION_COOKIE_SAME_SITE` | No | `lax` | Cookie `SameSite` policy (`lax`, `strict`, `none`) |
-| `API_PROXY_TARGET` | No | `http://localhost:5000` | Vite dev/preview proxy target for `/api` |
+| `API_PROXY_TARGET` | No | `http://127.0.0.1:5000` | Vite dev/preview proxy target for `/api` |
 | `VITE_API_BASE_URL` | No | `""` | Base URL for API calls in separate-origin builds |
-| `APP_PUBLIC_URL` | If SMTP set | — | Public frontend URL for password reset links |
+| `APP_PUBLIC_URL` | Production or SMTP | — | Public app URL. Use HTTPS in production. |
 | `SMTP_URL` | No | — | SMTP relay connection URL for emails |
 | `SMTP_FROM` | If SMTP set | — | Sender email address |
 | `REMINDER_HOUR_UTC` | No | `9` | UTC hour (`0–23`) for daily opt-in player reminders |
@@ -110,7 +125,7 @@ For production deployments, set `NODE_ENV=production` behind HTTPS. If hosting t
 
 ## API Documentation
 
-All endpoints are prefixed with `/api`. Protected routes authenticate via the HTTP-only session cookie issued on login/registration. Error responses return JSON with an `error` or `message` field and standard HTTP status codes (`400`, `401`, `403`, `404`, `409`, `500`, `503`).
+All endpoints are prefixed with `/api`. Protected routes authenticate via the HTTP-only session cookie issued on login. Error responses return JSON with an `error` or `message` field.
 
 ### Health
 
@@ -174,13 +189,15 @@ Response (`201 Created`):
 
 | Method | Endpoint | Auth | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/puzzles?type=&search=` | Public | List published, non-blocked puzzles |
+| `GET` | `/api/puzzles?page=1&limit=24` | Public | List published, non-blocked puzzle metadata. Also supports `type` and `search`. |
 | `GET` | `/api/puzzles/:id` | Public | Get a published puzzle by ObjectId or slug |
+| `POST` | `/api/puzzles/:id/answer` | Public | Check a published written puzzle answer |
 | `POST` | `/api/puzzles` | `Creator`, `Administrator` | Create a new puzzle draft |
 | `PATCH` | `/api/puzzles/:id` | `Creator` (owner), `Administrator` | Update puzzle details |
 | `PATCH` | `/api/puzzles/:id/status` | `Creator` (owner), `Administrator` | Toggle puzzle `Draft` / `Published` status |
 | `GET` | `/api/heatword/daily?round=0` | Public | Get daily Heatword metadata (without answer) |
-| `POST` | `/api/heatword/guess` | Public | Grade a 5-letter guess on the server |
+| `POST` | `/api/heatword/attempts` | Public | Start a practice attempt or resume the signed-in player's daily attempt |
+| `POST` | `/api/heatword/guess` | Public | Grade a guess against a server-recorded attempt |
 
 **Example — Grade Heatword Guess (`POST /api/heatword/guess`)**
 
@@ -188,19 +205,22 @@ Request:
 ```json
 {
   "guess": "PLANT",
-  "attemptNumber": 1,
-  "round": 0
+  "attemptId": "ca411833-d923-4c21-9655-c7840dc36d2a",
+  "expectedGuesses": 0
 }
 ```
 
 Response (`200 OK`):
 ```json
 {
-  "guess": "PLANT",
-  "colors": ["cold", "warm", "exact", "present-hot", "cold"],
+  "id": "ca411833-d923-4c21-9655-c7840dc36d2a",
+  "maxGuesses": 3,
+  "ranked": true,
+  "guesses": [{ "word": "PLANT", "colors": ["cold", "warm", "exact", "present-hot", "cold"] }],
   "won": false,
   "finished": false,
-  "answer": null
+  "answer": null,
+  "timeSeconds": null
 }
 ```
 
@@ -210,8 +230,8 @@ Response (`200 OK`):
 
 | Method | Endpoint | Auth | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/scores` | Authenticated | Record a puzzle completion and update streaks |
-| `GET` | `/api/leaderboard?category=overall&limit=50` | Public | Ranked players (`overall`, `word`, `crossword`, `heatword`) |
+| `POST` | `/api/scores` | Authenticated | Record the caller's verified daily Heatword win. Retrying returns the same score. |
+| `GET` | `/api/leaderboard?category=overall&limit=50` | Public | Ranked players by verified, unflagged scores |
 | `GET` | `/api/dashboard/stats` | Authenticated | Personal stats, recent scores, and overview totals |
 
 **Example — Submit Score (`POST /api/scores`)**
@@ -219,35 +239,33 @@ Response (`200 OK`):
 Request:
 ```json
 {
-  "puzzleId": "heatword-daily",
-  "category": "heatword",
-  "guessesUsed": 2,
-  "timeSeconds": 45,
-  "completed": true
+  "attemptId": "ca411833-d923-4c21-9655-c7840dc36d2a"
 }
 ```
 
-Response (`201 Created`):
+Response (`200 OK`):
 ```json
 {
   "score": {
-    "id": "665f2b3c4d5e6f7a8b9c0e1f",
+    "_id": "665f2b3c4d5e6f7a8b9c0e1f",
     "category": "heatword",
     "points": 920
   },
-  "playerStats": {
+  "stats": {
     "completedCount": 15,
     "currentStreak": 4,
     "longestStreak": 7,
     "scores": {
       "overall": 4250,
-      "word": 1200,
-      "crossword": 950,
-      "heatword": 2100
+      "word": 0,
+      "crossword": 0,
+      "heatword": 4250
     }
   }
 }
 ```
+
+Historical score records remain available for audit. Public rankings and player streaks use verified scores recorded by the new attempt flow.
 
 ---
 

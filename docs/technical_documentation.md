@@ -66,8 +66,8 @@ BrainBites is a full-stack web application for daily word and logic puzzles, pla
   - `Administrator`: Search/suspend/restore users, update roles, moderate/block puzzles, audit and flag/unflag scores.
 - **Server-Side Game Integrity:**
   - `GET /api/heatword/daily` omits `answerWord`; `POST /api/heatword/guess` grades guesses on the server and only reveals `answer` once the round is won or exhausted.
-  - `POST /api/scores` computes `points` on the server via `calculatePoints()` and blocks duplicate daily submissions for `heatword-daily`.
-  - Flagging/unflagging a score via `PATCH /api/admin/audit/:id/flag` automatically adjusts the player's `PlayerStats` category and `overall` totals.
+  - Signed-in players have one server-recorded daily attempt. `POST /api/scores` derives the points from a completed winning attempt and stores one score per player and UTC day.
+  - Leaderboards and player streaks are derived from verified score records. Flagging a score excludes it from the next rankings read. Historical unverified scores remain available for audit.
 
 ---
 
@@ -97,5 +97,5 @@ BrainBites is a full-stack web application for daily word and logic puzzles, pla
 ## 6. Operations & Verification
 
 - **Health Check:** `GET /api/health` returns `200` when MongoDB `readyState === 1` and `503` otherwise.
-- **Database Seeding:** Run `node server/seed.js` to populate initial puzzles, daily Heatword word, and sample leaderboard entries.
+- **Database seeding:** Run `node server/seed.js --demo` against an empty database named with a `_demo` or `-demo` suffix.
 - **Production Build:** `npm run build` outputs static assets to `dist/` for serving behind a reverse proxy or static host alongside the Express API.

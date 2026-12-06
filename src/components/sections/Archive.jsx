@@ -1,4 +1,4 @@
-import apiFetch from '../../api';
+import { requestJson } from '../../api';
 import { useEffect, useState } from 'react';
 import { Puzzle, Search, Brain, CaseUpper, Grid2X2 } from 'lucide-react';
 import { crosswords } from '../../data/crosswords';
@@ -50,30 +50,34 @@ const fallbackPuzzles = [
  * @param {Function} onPlay - Opens the selected archive puzzle.
  */
 export default function Archive({ onPlay }) {
-    const [archivedPuzzles, setArchivedPuzzles] = useState(fallbackPuzzles);
+    const [archivedPuzzles, setArchivedPuzzles] = useState([]);
+    const [page, setPage] = useState(1);
+    const [hasMore, setHasMore] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [retry, setRetry] = useState(0);
 
     useEffect(() => {
-        apiFetch('/puzzles?status=Published')
-            .then((res) => (res.ok ? res.json() : null))
-            .then((data) => {
-                if (!data?.puzzles?.length) return;
-                const playable = data.puzzles.filter((p) =>
-                    ['teaser', 'logic', 'memory', 'scramble'].includes(p.slug || p.type)
-                );
-                if (playable.length) {
-                    const missingGames = fallbackPuzzles.filter(({ id }) =>
-                        ['logic', 'memory'].includes(id) && !playable.some((p) => (p.slug || p.type) === id)
-                    );
-                    setArchivedPuzzles([...playable.map((p) => ({
-                        id: p.slug || p._id,
-                        title: p.title,
-                        description: p.description,
-                        icon: ICONS_BY_TYPE[p.slug || p.type] || Puzzle,
-                    })), ...missingGames]);
-                }
+        const controller = new AbortController();
+        setLoading(true);
+        setError('');
+        requestJson(`/puzzles?page=${page}`, { signal: controller.signal })
+            .then(({ puzzles, hasMore: more }) => {
+                const playable = puzzles.filter((p) => p.hasAnswer || Object.hasOwn(ICONS_BY_TYPE, p.slug) || Object.hasOwn(ICONS_BY_TYPE, p.type));
+                setArchivedPuzzles((previous) => [...new Map([...previous, ...playable].map((p) => [p._id, p])).values()]);
+                setHasMore(more);
             })
-            .catch(() => { });
-    }, []);
+            .catch((problem) => { if (!controller.signal.aborted) setError(problem.message); })
+            .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+        return () => controller.abort();
+    }, [page, retry]);
+
+    const cards = [...archivedPuzzles.map((puzzle) => ({
+        id: puzzle.slug || puzzle._id,
+        title: puzzle.title,
+        description: puzzle.description,
+        icon: ICONS_BY_TYPE[puzzle.slug] || ICONS_BY_TYPE[puzzle.type] || Puzzle,
+    })), ...fallbackPuzzles.filter(({ id }) => !archivedPuzzles.some((puzzle) => puzzle.slug === id)), ...crosswordCards];
 
     return (
         <section className={styles.standardPage}>
@@ -88,7 +92,7 @@ export default function Archive({ onPlay }) {
             </header>
 
             <div className={styles.archiveGrid}>
-                {[...archivedPuzzles, ...crosswordCards].map((puzzle) => {
+                {cards.map((puzzle) => {
                     const Icon = puzzle.icon;
                     return (
                         <article className={styles.panel} key={puzzle.id}>
@@ -111,6 +115,11 @@ export default function Archive({ onPlay }) {
                     );
                 })}
             </div>
+            {error && <p role="status">{error}</p>}
+            {(hasMore || error) && <button type="button" className={styles.actionButton} disabled={loading}
+                onClick={() => error ? setRetry((previous) => previous + 1) : setPage((previous) => previous + 1)}>
+                {error ? 'Try again' : loading ? 'Loading…' : 'Load more puzzles'}
+            </button>}
         </section>
     );
 }

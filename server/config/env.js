@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import { isIP } from 'node:net';
 
 const localOrigins = [
     'http://localhost:5173',
@@ -87,7 +88,7 @@ function readMailConfig(env, production) {
     };
 }
 
-export default function readConfig(env = process.env) {
+export default function readConfig(env = process.env, { vercel = false } = {}) {
     const mongoUri = readMongoUri(env);
     const jwtSecret = env.JWT_SECRET;
     if (!jwtSecret?.trim()) {
@@ -99,9 +100,30 @@ export default function readConfig(env = process.env) {
         throw new Error('PORT must be an integer from 1 to 65535.');
     }
 
-    const production = env.NODE_ENV === 'production';
+    const hostedOnVercel = vercel && env.VERCEL_ENV !== 'development';
+    const production = hostedOnVercel || (!vercel && env.NODE_ENV === 'production');
+    const host = env.HOST?.trim() || '127.0.0.1';
+    if (!isIP(host) && host !== 'localhost') throw new Error('HOST must be an IP address or localhost.');
+    const certFile = env.TLS_CERT_FILE?.trim();
+    const keyFile = env.TLS_KEY_FILE?.trim();
+    const behindProxy = env.HTTPS_BEHIND_PROXY === 'true';
+    if (Boolean(certFile) !== Boolean(keyFile) || (certFile && behindProxy)) {
+        throw new Error('Supply both TLS certificate and key files, or use HTTPS_BEHIND_PROXY=true.');
+    }
+    if (behindProxy && !['127.0.0.1', '::1', 'localhost'].includes(host)) {
+        throw new Error('HTTPS_BEHIND_PROXY requires a loopback HOST.');
+    }
+    if (production && !hostedOnVercel && !certFile && !behindProxy) throw new Error('Production requires HTTPS.');
+    if (production && Buffer.byteLength(jwtSecret.trim()) < 32) throw new Error('Production JWT_SECRET requires at least 32 bytes.');
+    const vercelDomain = env.VERCEL_ENV === 'preview' ? env.VERCEL_URL : env.VERCEL_PROJECT_PRODUCTION_URL || env.VERCEL_URL;
+    const publicUrl = env.APP_PUBLIC_URL?.trim() || (hostedOnVercel && vercelDomain ? `https://${vercelDomain}` : undefined);
+    const publicOrigin = publicUrl ? new URL(publicUrl).origin : undefined;
+    if (production && (!publicOrigin || !publicOrigin.startsWith('https://'))) {
+        throw new Error('Set APP_PUBLIC_URL to the HTTPS URL of this deployment.');
+    }
     const sameSite = env.SESSION_COOKIE_SAME_SITE?.trim().toLowerCase() ?? 'lax';
-    if (!['lax', 'strict', 'none'].includes(sameSite) || (sameSite === 'none' && !production)) {
+    const secure = Boolean(hostedOnVercel || certFile || behindProxy);
+    if (!['lax', 'strict', 'none'].includes(sameSite) || (sameSite === 'none' && !secure)) {
         throw new Error('SESSION_COOKIE_SAME_SITE must be lax, strict, or none. The none setting requires production HTTPS.');
     }
 
@@ -110,11 +132,17 @@ export default function readConfig(env = process.env) {
 
     return {
         port,
+        host,
+        production,
+        publicOrigin,
+        behindProxy,
+        hostedOnVercel,
+        tls: certFile ? { certFile, keyFile } : null,
         mongoUri,
         jwtSecret,
         sessionLifetime: parseSessionLifetime(env.JWT_EXPIRES_IN?.trim() ?? '1d', jwtSecret),
         corsOrigins,
-        mail: readMailConfig(env, production),
-        sessionCookie: { httpOnly: true, sameSite, secure: production, path: '/' }
+        mail: readMailConfig({ ...env, APP_PUBLIC_URL: publicUrl }, production),
+        sessionCookie: { httpOnly: true, sameSite, secure, path: '/' }
     };
 }

@@ -15,6 +15,8 @@ const scoreSchema = new mongoose.Schema(
         guessesUsed: { type: Number, default: 0, min: 0 },
         completed: { type: Boolean, default: true },
         flagged: { type: Boolean, default: false },
+        verified: { type: Boolean, default: false },
+        challengeDate: String,
         reference: { type: String, maxlength: 120 },
         puzzle: { type: mongoose.Schema.Types.ObjectId, ref: 'Puzzle' },
         player: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
@@ -28,6 +30,7 @@ const scoreSchema = new mongoose.Schema(
 
 scoreSchema.index({ category: 1, points: -1 });
 scoreSchema.index({ createdAt: -1 });
+scoreSchema.index({ verified: 1, completed: 1, userId: 1 });
 scoreSchema.index({ reference: 1 }, { name: 'score_reference_unique', unique: true, sparse: true });
 
 export default mongoose.model('Score', scoreSchema);

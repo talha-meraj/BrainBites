@@ -2,36 +2,50 @@ import express from 'express';
 import mongoose from 'mongoose';
 import { Puzzle } from '../models/Puzzle.js';
 import { requireAuth, requireRole } from '../middleware/authStub.js';
+import rateLimit from '../middleware/rateLimit.js';
 
 const router = express.Router();
+const published = { status: 'Published', blocked: { $ne: true } };
+const catalogFields = 'slug title type level meta description status +answer';
+
+function puzzleSelector(id) {
+    return mongoose.isObjectIdOrHexString(id) ? { _id: id } : { slug: id };
+}
+
+function publicPuzzle({ answer, ...fields }) {
+    return { ...fields, hasAnswer: Boolean(answer) };
+}
 
 /**
  * GET /api/puzzles
  * Query params: ?status=Published|Draft|All, ?type=..., ?search=...
  * Public catalog of released puzzles. Staff can manage drafts in the workspace.
  */
-router.get('/', async (req, res) => {
-    try {
-        const { type, search } = req.query;
-        const filter = { status: 'Published', blocked: { $ne: true } };
-
-        if (type && type !== 'All') {
-            filter.type = type;
-        }
-
-        if (search !== undefined && typeof search !== 'string') {
-            return res.status(400).json({ error: 'Search must be a single text value.' });
-        }
-        if (search?.trim()) {
-            const regex = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-            filter.$or = [{ title: regex }, { description: regex }];
-        }
-
-        const puzzles = await Puzzle.find(filter).sort({ createdAt: -1 }).lean();
-        res.json({ puzzles });
-    } catch (err) {
-        res.status(500).json({ error: err.message });
+router.get('/', rateLimit(120, 60_000), async (req, res) => {
+    const { type, search } = req.query;
+    const page = Number(req.query.page ?? 1);
+    const limit = Number(req.query.limit ?? 24);
+    if (!Number.isInteger(page) || page < 1 || page > 1000 || !Number.isInteger(limit) || limit < 1 || limit > 50) {
+        return res.status(400).json({ error: 'Use page 1–1000 and a page size of 1–50.' });
     }
+    const filter = { ...published };
+
+    if (type && type !== 'All') {
+        if (!Puzzle.schema.path('type').enumValues.includes(type)) return res.status(400).json({ error: 'Unknown puzzle type.' });
+        filter.type = type;
+    }
+
+    if (search !== undefined && (typeof search !== 'string' || search.length > 120)) {
+        return res.status(400).json({ error: 'Search must be a single text value up to 120 characters.' });
+    }
+    if (search?.trim()) {
+        const regex = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        filter.$or = [{ title: regex }, { description: regex }];
+    }
+
+    const items = await Puzzle.find(filter).select(catalogFields).sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * limit).limit(limit + 1).lean();
+    return res.json({ puzzles: items.slice(0, limit).map(publicPuzzle), hasMore: page < 1000 && items.length > limit });
 });
 
 /**
@@ -39,19 +53,21 @@ router.get('/', async (req, res) => {
  * Accepts either a MongoDB ObjectId or a slug (e.g. "teaser", "logic", "memory", "scramble").
  */
 router.get('/:id', async (req, res) => {
-    try {
-        const { id } = req.params;
-        const query = mongoose.isValidObjectId(id) ? { _id: id } : { slug: id };
+    const puzzle = await Puzzle.findOne({ ...puzzleSelector(req.params.id), ...published })
+        .select(`${catalogFields} content`).lean();
+    if (!puzzle) return res.status(404).json({ error: 'Puzzle not found.' });
+    return res.json({ puzzle: publicPuzzle(puzzle) });
+});
 
-        const puzzle = await Puzzle.findOne({ ...query, status: 'Published', blocked: { $ne: true } }).lean();
-        if (!puzzle) {
-            return res.status(404).json({ error: 'Puzzle not found.' });
-        }
-
-        res.json({ puzzle });
-    } catch (err) {
-        res.status(500).json({ error: err.message });
+router.post('/:id/answer', rateLimit(40, 60_000), async (req, res) => {
+    const { answer } = req.body ?? {};
+    if (typeof answer !== 'string' || !answer.trim() || answer.length > 1000) {
+        return res.status(400).json({ error: 'Enter an answer up to 1,000 characters.' });
     }
+    const puzzle = await Puzzle.findOne({ ...puzzleSelector(req.params.id), ...published }).select('answer').lean();
+    if (!puzzle?.answer) return res.status(404).json({ error: 'Playable puzzle not found.' });
+    const normalize = (value) => value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+    return res.json({ correct: normalize(answer) === normalize(puzzle.answer) });
 });
 
 /**
@@ -80,7 +96,8 @@ router.post('/', requireAuth, requireRole('Creator', 'Administrator'), async (re
 
         res.status(201).json({ puzzle });
     } catch (err) {
-        res.status(400).json({ error: err.message });
+        if (err.name !== 'ValidationError') throw err;
+        res.status(400).json({ error: 'The puzzle fields are invalid.' });
     }
 });
 
@@ -117,7 +134,8 @@ router.patch('/:id', requireAuth, requireRole('Creator', 'Administrator'), async
         await puzzle.save();
         res.json({ puzzle });
     } catch (err) {
-        res.status(400).json({ error: err.message });
+        if (!['ValidationError', 'CastError'].includes(err.name)) throw err;
+        res.status(400).json({ error: 'The puzzle fields are invalid.' });
     }
 });
 
@@ -149,7 +167,8 @@ router.patch('/:id/status', requireAuth, requireRole('Creator', 'Administrator')
         if (!updated) return res.status(409).json({ error: 'Clear the moderation hold before publishing.' });
         res.json({ puzzle: updated });
     } catch (err) {
-        res.status(400).json({ error: err.message });
+        if (err.name !== 'ValidationError') throw err;
+        res.status(400).json({ error: 'The puzzle status is invalid.' });
     }
 });
 
