@@ -228,6 +228,7 @@ export default function App() {
                         key={selectedPuzzle}
                         puzzleId={selectedPuzzle}
                         setScreen={setScreen}
+                        playerId={user?.id}
                     />
                 )}
 
@@ -236,7 +237,7 @@ export default function App() {
                 )}
 
                 {currentScreen === 'heatword' && (
-                    <Heatword setScreen={setScreen} />
+                    <Heatword setScreen={setScreen} playerId={user?.id} />
                 )}
 
                 {allowedWorkspace.includes(currentScreen) && (

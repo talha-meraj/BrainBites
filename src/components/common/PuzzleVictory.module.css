@@ -1,0 +1,88 @@
+.dialog {
+    width: min(28rem, calc(100% - 2rem));
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: clamp(18px, 5vw, 32px);
+    border: 2px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: var(--shadow-lg);
+    overscroll-behavior: contain;
+}
+
+.dialog[open] {
+    animation: arrive .26s cubic-bezier(.2, .7, .3, 1) both;
+}
+
+.dialog::backdrop {
+    background: rgb(16 16 16 / .65);
+    backdrop-filter: blur(3px);
+    animation: fadeIn .23s ease-out both;
+}
+
+.header {
+    text-align: center;
+}
+
+.header::before {
+    content: '';
+    display: block;
+    width: 56px;
+    height: 4px;
+    margin-inline: auto;
+    background: var(--accent);
+}
+
+.header h2 {
+    margin: 12px 0 4px;
+    font: 700 clamp(1.35rem, 6vw, 2.2rem) var(--display);
+}
+
+.header p {
+    margin: 0;
+    color: var(--muted);
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    margin: 22px 0;
+    border: 1px solid var(--line);
+    background: var(--line);
+}
+
+.stats div {
+    display: grid;
+    gap: 4px;
+    padding: 12px;
+    background: var(--surface);
+}
+
+.stats dt {
+    color: var(--muted);
+    font: 700 .75rem var(--mono);
+}
+
+.stats dd {
+    margin: 0;
+    font: 700 1.35rem var(--mono);
+}
+
+.continue {
+    width: 100%;
+}
+
+@keyframes arrive {
+    from { opacity: 0; transform: translateY(12px) scale(.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dialog[open], .dialog::backdrop { animation: none; }
+}

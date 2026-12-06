@@ -163,7 +163,7 @@ function MemoryGame({ symbols }) {
     </div>;
 }
 
-export default function ArchiveGame({ puzzleId, setScreen }) {
+export default function ArchiveGame({ puzzleId, setScreen, playerId }) {
     const crossword = crosswords[puzzleId];
     const initialType = gameNames[puzzleId] ? puzzleId : 'teaser';
     const [puzzleData, setPuzzleData] = useState(null);
@@ -198,7 +198,7 @@ export default function ArchiveGame({ puzzleId, setScreen }) {
         <button type="button" className={styles.backButton} onClick={() => setScreen('archive')}><ArrowLeft size={17} /> Back to archive</button>
         <header className={styles.sectionTitle}><span className={styles.eyebrow}>ARCHIVE / PUZZLE</span><h1>{title}</h1><p>Practice puzzle · Playable archive</p></header>
         {crossword ? (
-            <CrosswordGame key={puzzleId} puzzle={crossword} />
+            <CrosswordGame key={puzzleId} puzzle={crossword} playerId={playerId} />
         ) : type === 'scramble' ? (
             <ScrambleGame key={puzzleData?._id || 'fallback-scramble'} words={scrambleItems} />
         ) : type === 'memory' ? (

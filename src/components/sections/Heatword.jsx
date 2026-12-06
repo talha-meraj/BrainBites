@@ -2,6 +2,7 @@ import apiFetch from '../../api';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, HelpCircle, RotateCcw } from 'lucide-react';
 import Modal from '../common/Modal';
+import PuzzleVictory, { usePuzzleVictory } from '../common/PuzzleVictory';
 import styles from './Heatword.module.css';
 
 const KEY_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
@@ -9,7 +10,7 @@ const KEY_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const alphabetDistance = (a, b) => Math.abs(a.charCodeAt(0) - b.charCodeAt(0));
 
-export default function Heatword({ setScreen }) {
+export default function Heatword({ setScreen, playerId }) {
   const [round, setRound] = useState(0);
   const [maxGuesses, setMaxGuesses] = useState(3);
   const [guess, setGuess] = useState('');
@@ -74,7 +75,7 @@ export default function Heatword({ setScreen }) {
     const distance = alphabetDistance(letter, activeLetter);
     return distance === 0 ? styles.alphabetSelected : distance === 1 ? styles.alphabetHot : distance <= 5 ? styles.alphabetWarm : '';
   };
-  const startedAt = useRef(Date.now());
+  const { victory, celebrate, resetVictory, elapsedSeconds, closeVictory } = usePuzzleVictory('heatword', playerId);
   const submittedRef = useRef(false);
 
   useEffect(() => {
@@ -89,7 +90,7 @@ export default function Heatword({ setScreen }) {
   useEffect(() => {
     if (!finished || submittedRef.current) return;
     submittedRef.current = true;
-    const timeSeconds = Math.max(1, Math.round((Date.now() - startedAt.current) / 1000));
+    const timeSeconds = victory?.timeSeconds ?? elapsedSeconds();
 
     apiFetch('/scores', {
       method: 'POST',
@@ -109,7 +110,7 @@ export default function Heatword({ setScreen }) {
         }
       })
       .catch(() => { });
-  }, [finished, won, guesses.length, round]);
+  }, [finished, won, guesses.length, round, victory, elapsedSeconds]);
 
   const submit = async () => {
     if (finished || submitting) return;
@@ -139,7 +140,11 @@ export default function Heatword({ setScreen }) {
       setGuesses((previous) => [...previous, { word: data.guess, colors }]);
       setGuess('');
       setMessage('');
-      if (data.won) setWon(true);
+      if (data.won) {
+        setWon(true);
+        setShowHelp(false);
+        celebrate(guesses.length + 1);
+      }
       if (data.finished) setFinished(true);
       if (data.answer) setRevealedAnswer(data.answer);
     } catch {
@@ -159,6 +164,7 @@ export default function Heatword({ setScreen }) {
     if (!finished && !submitting) setGuess((previous) => previous.slice(0, -1));
   };
   const restart = (next = false) => {
+    if (submitting) return;
     if (next) setRound((previous) => previous + 1);
     setGuess('');
     setGuesses([]);
@@ -167,13 +173,13 @@ export default function Heatword({ setScreen }) {
     setRevealedAnswer('');
     setMessage('');
     setScoreNotice('');
-    startedAt.current = Date.now();
+    resetVictory();
     submittedRef.current = false;
   };
 
   useEffect(() => {
     const handler = (event) => {
-      if (showHelp || event.altKey || event.ctrlKey || event.metaKey || ['INPUT', 'TEXTAREA'].includes(event.target?.tagName)) return;
+      if (victory || showHelp || event.altKey || event.ctrlKey || event.metaKey || ['INPUT', 'TEXTAREA'].includes(event.target?.tagName)) return;
       if (/^[a-z]$/i.test(event.key)) { event.preventDefault(); input(event.key.toUpperCase()); }
       else if (event.key === 'Backspace') { event.preventDefault(); erase(); }
       else if (event.key === 'Enter') { event.preventDefault(); submit(); }
@@ -229,7 +235,7 @@ export default function Heatword({ setScreen }) {
           </div>)}
           <div className={styles.keyboardRow}><button className={styles.wideKey} onClick={submit} disabled={finished || submitting}>ENTER</button><button className={styles.wideKey} onClick={erase} disabled={finished || submitting}>DELETE</button></div>
         </div>
-        <div className={styles.actions}>{finished ? <button className={styles.primaryButton} onClick={() => restart(true)}>Next puzzle →</button> : <button className={styles.primaryButton} onClick={submit} disabled={submitting}>Submit guess →</button>}<button className={styles.textButton} onClick={() => restart(false)}><RotateCcw size={15} /> Restart</button></div>
+        <div className={styles.actions}>{finished ? <button className={styles.primaryButton} onClick={() => restart(true)}>Next puzzle →</button> : <button className={styles.primaryButton} onClick={submit} disabled={submitting}>Submit guess →</button>}<button className={styles.textButton} onClick={() => restart(false)} disabled={submitting}><RotateCcw size={15} /> Restart</button></div>
       </section>
     </div>
 
@@ -248,5 +254,6 @@ export default function Heatword({ setScreen }) {
         <p className={styles.tip}>Example: If the answer letter at this position is A, B is hot and F is warm. The diagonal's yellow half independently indicates that the guessed letter also appears elsewhere in the word.</p>
       </div>
     </Modal>
+    <PuzzleVictory puzzle="Heatword" victory={victory} onClose={closeVictory} />
   </section>;
 }
