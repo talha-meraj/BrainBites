@@ -1,216 +1,294 @@
 # BrainBites
 
-SWE 363 Term Project - Phase 4
+BrainBites is a full-stack daily puzzle and brain-training web platform built with React, Vite, Express, and MongoDB. It features an interactive daily word challenge (**Heatword**), a playable puzzle archive (**Daily Brain Teaser**, **Logic Puzzles**, **Memory Match**, and **Word Scramble**), live category leaderboards, streak tracking, and role-based workspaces for **Players**, **Creators**, and **Administrators**.
 
-Team 23 | Section 02 | 14 November 2026
+---
 
-BrainBites is a web-based puzzle platform designed for short puzzle sessions. The integrated frontend supports puzzle discovery, interactive games, account-entry screens, leaderboards, and role-based demonstration workspaces for guests, players, creators, and administrators.
+## Key Features
 
+- **Daily Heatword Challenge:** Server-graded 5-letter word deduction game with positional and alphabetical-temperature clues (`exact`, `present-hot`, `present-warm`, `hot`, `warm`, `cold`).
+- **Puzzle Library & Archive:** Published puzzle catalog with search, category filtering, and interactive archive games.
+- **Scoring, Streaks & Leaderboards:** Server-validated score calculation, daily UTC streak tracking, and live rankings across `overall`, `word`, `crossword`, and `heatword` categories.
+- **Authentication & RBAC:** HTTP-only cookie + JWT session authentication, password reset via email, opt-in daily reminders, and role-based access control (`Guest`, `Player`, `Creator`, `Administrator`).
+- **Creator Studio:** Draft, edit, preview, publish/unpublish puzzles, and review player feedback.
+- **Admin Moderation & Audit:** User search/suspension/role management, puzzle moderation holds, and score flagging with automatic leaderboard adjustments.
+- **Accessible Neo-Brutalist UI:** Light/dark theme persistence, keyboard-navigable game boards, and responsive layouts.
 
+---
 
-## Team Members & Roles
+## Tech Stack
 
-| Member Name | KFUPM ID | Phase 4 Responsibilities & Role |
-| :--- | :--- | :--- |
-| **Talha Meraj** | 202436920 | **Lead Front-End Architect:** Foundation setup, design system tokens, common UI kit, layout (Navbar & Footer), core sections (Home, Login, Register, Help), and mock fixtures. |
-| **Marwan Al-Hamdan** | 202466720 | **Interactive Game & Screen Integration:** Archive library, playable ArchiveGame runner, Heatword challenge engine, campus leaderboard, and role-based workspace simulation. |
-| **Mohammed Alibrahim** | 201934750 | **Quality Assurance & Verification:** Functional testing, interactive flows validation, cross-browser consistency checks, responsive audit, and code review. |
-| **Omar Ihab Atwah** | 202272460 | **Technical Documentation & Code Review:** Architecture documentation, technical specification, validation error edge-case checks, and AI declaration synthesis. |
+| Layer | Technology |
+| :--- | :--- |
+| **Frontend** | React 19, Vite 8, CSS Modules, Lucide Icons |
+| **Backend** | Node.js, Express 5, Mongoose 9 |
+| **Database** | MongoDB (Atlas or local instance) |
+| **Auth & Security** | JWT (`jsonwebtoken`), `bcryptjs`, HTTP-only cookies, CORS & origin checks |
+| **Email (Optional)** | Nodemailer (password resets & daily player reminders) |
 
-## Technology
+---
 
-| Area | Implementation |
-| --- | --- |
-| UI | React 19 and React DOM |
-| Development and build | Vite 8 with the React plugin |
-| Language | JavaScript and JSX |
-| Styling | CSS Modules and shared CSS variables |
-| Icons | lucide-react |
-| Persistent preference | Browser localStorage for the theme |
-| Data | MongoDB for accounts and sessions. Puzzle and ranking fixtures in the browser. |
+## Getting Started
 
-## Running the project
+### Prerequisites
 
-Install Node.js and npm compatible with the lockfile, and start a MongoDB instance. From the repository root, run `npm ci` and copy [`.env.example`](.env.example) to `.env`. Set `MONGODB_URI` and generate a value for `JWT_SECRET` with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
+- **Node.js** (v18+ recommended) and **npm**
+- **MongoDB** (local instance or MongoDB Atlas URI)
 
-```bash
-npm run server
-```
+### Installation & Local Development
 
-In a second terminal, start Vite.
+1. **Install dependencies:**
+   ```bash
+   npm ci
+   ```
 
-```bash
-npm run dev
-```
+2. **Configure environment variables:**
+   Copy `.env.example` to `.env` in the repository root and fill in the required values:
+   ```bash
+   cp .env.example .env
+   ```
+   Generate a secure `JWT_SECRET`:
+   ```bash
+   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+   ```
 
-Vite proxies `/api` in development and preview. The target defaults to `http://localhost:5000`, follows `PORT` in the project environment, and can be overridden with `API_PROXY_TARGET`. Use the frontend URL printed by Vite. `GET /api/health` reports whether the API has a MongoDB connection.
+3. **(Optional) Seed initial puzzles and leaderboard data:**
+   ```bash
+   node server/seed.js
+   ```
 
-The same API serves authentication, gameplay, rankings, and the creator and administrator workspaces. Existing installations can keep using `MONGO_URI` as an alias for `MONGODB_URI`. The API uses signed-in account roles for protected game and workspace operations.
+4. **Start the backend API server:**
+   ```bash
+   npm run server
+   ```
+   The API listens on `PORT` (default `5000`). Verify connectivity at `GET /api/health`.
 
-### First administrator
+5. **Start the frontend development server** (in a second terminal):
+   ```bash
+   npm run dev
+   ```
+   Vite proxies `/api` requests to `http://localhost:5000` (or `API_PROXY_TARGET`).
 
-1. Start the API and Vite, then use **Register** to create an account you control.
-2. From the repository root, run the command with the same `MONGODB_URI` as the API. Replace the example address with the email you registered.
+### Provisioning the First Administrator
 
+1. Start the API and frontend, then register a new account via the **Register** page.
+2. Promote that account to `Administrator`:
    ```bash
    npm run admin:bootstrap -- you@example.com
    ```
+3. Sign in with that account to access the **Administration** workspace. Repeat runs are no-ops once an administrator exists.
 
-3. After the command prints `First administrator provisioned.`, sign in with the account's existing password and open **Users** in the administrator workspace to verify access.
-
-Repeat runs leave accounts unchanged once an administrator exists or bootstrap has already succeeded. If the command cannot find an active account, check the registered email and confirm that the command and API use the same database.
-
-## Production commands
+### Production Build
 
 ```bash
 npm run build
 npm run preview
 ```
 
-For production, run the API with `NODE_ENV=production` behind HTTPS and serve the built frontend. When both are on the same origin, forward `/api` to Express and preserve the original `Host` header or list the public origin in `CORS_ORIGINS`.
+For production deployments, set `NODE_ENV=production` behind HTTPS. If hosting the frontend and API on separate origins, configure `VITE_API_BASE_URL` at build time, list allowed origins in `CORS_ORIGINS`, and set `SESSION_COOKIE_SAME_SITE=none`.
 
-For a separately hosted API, set `VITE_API_BASE_URL` to its base URL before building and list the full frontend origins in the API's comma-separated `CORS_ORIGINS`. The default cookie setting is `lax`. If the frontend and API are on different sites, use `SESSION_COOKIE_SAME_SITE=none` with production HTTPS and a browser configuration that allows those cookies.
+---
 
-`JWT_EXPIRES_IN` accepts a duration such as `30m` or `1d`, or a number of seconds. The cookie and server session share that expiry. Logout revokes the current session, and suspending an account invalidates its existing sessions even after the account is restored. Sessions issued before this update require a fresh sign-in.
+## Environment Variables
 
-### Password resets and reminder email
+| Variable | Required | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `MONGODB_URI` | Yes | — | MongoDB connection URI (`MONGO_URI` also accepted) |
+| `JWT_SECRET` | Yes | — | Secret key used to sign session tokens |
+| `JWT_EXPIRES_IN` | No | `1d` | Token & cookie lifetime (e.g., `30m`, `1d`, or seconds) |
+| `PORT` | No | `5000` | Port for the Express API server |
+| `CORS_ORIGINS` | No | Localhost origins | Comma-separated allowed HTTP(S) origins |
+| `SESSION_COOKIE_SAME_SITE` | No | `lax` | Cookie `SameSite` policy (`lax`, `strict`, `none`) |
+| `API_PROXY_TARGET` | No | `http://localhost:5000` | Vite dev/preview proxy target for `/api` |
+| `VITE_API_BASE_URL` | No | `""` | Base URL for API calls in separate-origin builds |
+| `APP_PUBLIC_URL` | If SMTP set | — | Public frontend URL for password reset links |
+| `SMTP_URL` | No | — | SMTP relay connection URL for emails |
+| `SMTP_FROM` | If SMTP set | — | Sender email address |
+| `REMINDER_HOUR_UTC` | No | `9` | UTC hour (`0–23`) for daily opt-in player reminders |
 
-- Set `SMTP_URL` to your SMTP relay connection URL, `SMTP_FROM` to the sender address, and `APP_PUBLIC_URL` to the URL users open in their browser. Production requires an HTTPS app URL and uses TLS for email transport. SMTP credentials belong in the server environment.
-- **Forgot password?** sends a single-use reset link valid for 30 minutes. A successful reset signs the account out of its existing sessions. **Remember me** keeps the login cookie across browser restarts when checked. Both cookie modes expire on the server at the configured time.
-- Players can opt in at registration and change the preference under **My progress**. With SMTP configured, the running API checks every five minutes and sends one reminder per opted-in active player per UTC day, starting at `REMINDER_HOUR_UTC` (default `9`). Failed deliveries are retried while the API is running.
+---
 
-## Features and navigation
+## API Documentation
 
-- **Home:** Browse the featured puzzle, puzzle library, leaderboard preview, and archive entry points. The navbar highlights **Puzzles** while the puzzle-library section is in view and **Home** when returning to the top.
-- **Puzzles:** Open Heatword from the home page and play directly in the browser.
-- **Archive:** Select **Play puzzle** on any of four archived puzzle cards to open its interactive game. No account is required for these demo games.
-- **Leaderboard:** Switch between **Overall**, **Word Games**, **Mini Crosswords**, and **Heatword** rankings; view the top-three podium and full rankings; return to puzzle selection. Rankings use sample data.
-- **Help:** Read game guidance and expand available rules or instructions.
-- **Login / Register** creates accounts in MongoDB and signs users in with an HTTP-only session cookie.
-- **Appearance:** Switch between light and dark themes; the selected theme is saved in browser `localStorage`.
-- **Role navigation** follows the signed-in account's current role.
+All endpoints are prefixed with `/api`. Protected routes authenticate via the HTTP-only session cookie issued on login/registration. Error responses return JSON with an `error` or `message` field and standard HTTP status codes (`400`, `401`, `403`, `404`, `409`, `500`, `503`).
 
-## Playable puzzles
+### Health
 
-| Puzzle | Available actions |
-| --- | --- |
-| **Heatword** | Enter a five-letter guess using the physical or on-screen keyboard; submit or delete letters; use up to three guesses; view colored feedback; restart or move to the next sample word. |
-| **Daily Brain Teaser** | Answer multiple-choice questions, receive explanations, view the round score, advance through questions, and play again. |
-| **Logic Puzzles** | Answer Yes/No reasoning questions, view correctness and explanations, advance, and replay. |
-| **Memory Match** | Flip cards to find matching symbol pairs, track moves, and restart with a shuffled deck. |
-| **Word Scramble** | Rearrange letter tiles by selecting or dragging, check the word, continue to the next word, and restart. |
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/health` | Public | Returns API and MongoDB connection readiness |
 
-### Heatword feedback
+---
 
-Heatword uses five-letter answers and allows **three guesses** per round. Each tile provides positional or alphabetic-distance feedback:
+### Authentication (`/api/auth`)
 
-| Feedback | Meaning |
-| --- | --- |
-| **Green** | Correct letter in the correct position. |
-| **Yellow** | Guessed letter also occurs elsewhere in the answer. |
-| **Red (hot)** | Guessed letter is one alphabet step from the answer letter at this position. |
-| **Purple (warm)** | Guessed letter is two to five alphabet steps away at this position. |
-| **Gray (cold)** | Guessed letter is farther away at this position. |
-| **Diagonal yellow + red/purple** | Combines the **letter-present** clue with the **temperature** clue for this position. |
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/auth/register` | Public | Register a new `Player` account |
+| `POST` | `/api/auth/login` | Public | Authenticate and set HTTP-only session cookie |
+| `POST` | `/api/auth/logout` | Public | Revoke active session and clear cookie |
+| `GET` | `/api/auth/me` | Authenticated | Return current user profile and role |
+| `POST` | `/api/auth/password-reset/request` | Public | Send a 30-minute password reset link |
+| `POST` | `/api/auth/password-reset` | Public | Reset password using a valid token |
+| `PATCH` | `/api/auth/preferences` | `Player` | Update daily email reminder opt-in |
 
-The on-screen keyboard uses uniformly sized, centered letter keys and reflects the game's feedback. Heatword currently rotates through a small built-in word list; it does not use a live daily-puzzle service or dictionary validation.
+**Example — Register (`POST /api/auth/register`)**
 
-## Role-based pages
+Request:
+```json
+{
+  "username": "cipher_fox",
+  "email": "fox@example.com",
+  "password": "StrongPassword123!",
+  "dailyReminder": true
+}
+```
 
-| Role | Pages | Available actions |
-| --- | --- | --- |
-| **Guest** | Home, Puzzles, Archive, Leaderboard, Help, Login, Register | Browse content, play demo puzzles, read instructions, inspect rankings, and open account forms. |
-| **Player** | Player dashboard and shared puzzle pages | View sample progress statistics; use quick links to play Heatword and open the leaderboard. |
-| **Creator** | Overview, My Puzzles, Create Puzzle, Feedback | Save and edit puzzle drafts with instructions and answers, publish or unpublish, and save feedback review decisions. |
-| **Administrator** | Overview, Users, Puzzles, Score Audit | Manage registered accounts, place or clear puzzle moderation holds, and record and flag scores. |
+Response (`201 Created`):
+```json
+{
+  "success": true,
+  "user": {
+    "id": "665f1a2b3c4d5e6f7a8b9c0d",
+    "username": "cipher_fox",
+    "email": "fox@example.com",
+    "role": "Player",
+    "active": true
+  }
+}
+```
 
-Creator drafts, publication status, moderation, feedback, and score flags are stored in MongoDB. A moderation hold unpublishes a puzzle and prevents the creator from republishing it until an administrator clears the hold. Players can send feedback on published creator puzzles from **My progress**. Score Audit accepts an administrator-recorded score with a unique reference. Automatic gameplay results and live leaderboard integration are tracked separately under AUDIT1 item 4.
+---
 
-## Using the interface
+### User Management (`/api/users`)
 
-1. Run the development server and open **Home**.
-2. Scroll to **Puzzles** to launch **Heatword**, or open **Archive** to choose one of the four practice games.
-3. Use **Help** to review instructions and **Leaderboard** to explore sample rankings.
-4. Switch the theme with the navbar control.
-5. Use **Register** to create a player account and **Login** to open its workspace.
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/users?search=&status=All` | `Administrator` | List/search users (`All`, `Active`, `Suspended`) |
+| `PATCH` | `/api/users/:id/status` | `Administrator` | Suspend or restore a user account (`{ active }`) |
+| `PATCH` | `/api/users/:id/role` | `Administrator` | Update a user's role (`{ role }`) |
 
-## Source organization
+---
 
-| Path | Purpose |
-| --- | --- |
-| `src/main.jsx` | Mounts the React application |
-| `src/App.jsx` | Owns theme, screen, selected-puzzle, and role state; selects the visible screen |
-| `src/index.css` | Global reset, typography, colors, theme variables |
-| `src/components/layout/` | Navbar and Footer |
-| `src/components/common/` | Reusable Button, Field, Modal, Tag, and BrandMark components |
-| `src/components/sections/` | Home, Help, Login, Register, Archive, ArchiveGame, Heatword, Leaderboard, and WorkspaceDemo pages |
-| `src/data/` | Puzzle and account fixture data where used |
-| `public/` | Static assets, including the favicon |
-| `vite.config.js` | Vite React plugin and development-server configuration |
+### Puzzles & Daily Heatword (`/api/puzzles`, `/api/heatword`)
 
-Interactive archive puzzles, Heatword answers, leaderboard records, and workspace demonstrations also contain local fixture data in their respective frontend components.
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/puzzles?type=&search=` | Public | List published, non-blocked puzzles |
+| `GET` | `/api/puzzles/:id` | Public | Get a published puzzle by ObjectId or slug |
+| `POST` | `/api/puzzles` | `Creator`, `Administrator` | Create a new puzzle draft |
+| `PATCH` | `/api/puzzles/:id` | `Creator` (owner), `Administrator` | Update puzzle details |
+| `PATCH` | `/api/puzzles/:id/status` | `Creator` (owner), `Administrator` | Toggle puzzle `Draft` / `Published` status |
+| `GET` | `/api/heatword/daily?round=0` | Public | Get daily Heatword metadata (without answer) |
+| `POST` | `/api/heatword/guess` | Public | Grade a 5-letter guess on the server |
 
-## Current implementation limitations
+**Example — Grade Heatword Guess (`POST /api/heatword/guess`)**
 
-- Leaderboard results use sample data. The home catalog and archive still use built-in puzzles.
-- Gameplay attempts do not yet persist as player progress.
+Request:
+```json
+{
+  "guess": "PLANT",
+  "attemptNumber": 1,
+  "round": 0
+}
+```
 
-## AUDIT1 backend checklist
+Response (`200 OK`):
+```json
+{
+  "guess": "PLANT",
+  "colors": ["cold", "warm", "exact", "present-hot", "cold"],
+  "won": false,
+  "finished": false,
+  "answer": null
+}
+```
 
-1. **API configuration and startup**
-   - [x] Centralize API URLs and configure Vite's dev and preview proxies.
-   - [x] Configure allowed frontend origins for credentialed requests.
-   - [x] Validate startup settings and report MongoDB readiness.
+---
 
-2. **Administrator setup and lockout prevention**
-   - [x] [Provision the first administrator](#first-administrator).
-   - [ ] Prevent suspending the last active administrator.
-   - [ ] Prevent demoting the last active administrator.
+### Scores, Leaderboards & Dashboard (`/api/scores`, `/api/leaderboard`, `/api/dashboard`)
 
-3. **Puzzle catalog, daily challenge, and archive**
-   - [ ] Store puzzles with stable IDs and expose the published catalog through the API.
-   - [ ] Select the daily puzzle on the server and display it on Home.
-   - [ ] Load past puzzles from the catalog and wire each Play button to its puzzle.
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/scores` | Authenticated | Record a puzzle completion and update streaks |
+| `GET` | `/api/leaderboard?category=overall&limit=50` | Public | Ranked players (`overall`, `word`, `crossword`, `heatword`) |
+| `GET` | `/api/dashboard/stats` | Authenticated | Personal stats, recent scores, and overview totals |
 
-4. **Attempts, scoring, and rankings**
-   - [ ] Validate answers on the server and support saving and resuming attempts.
-   - [ ] Record completions, calculate scores and streaks, and prevent duplicate Word Scramble completions.
-   - [ ] Load the player dashboard and leaderboards from recorded results.
+**Example — Submit Score (`POST /api/scores`)**
 
-5. **Creator tools and moderation**
-   - [x] Save and edit owned puzzle drafts, including instructions and answers.
-   - [x] Persist publication status and administrator moderation.
-   - [x] Store feedback, review decisions, and score flags.
+Request:
+```json
+{
+  "puzzleId": "heatword-daily",
+  "category": "heatword",
+  "guessesUsed": 2,
+  "timeSeconds": 45,
+  "completed": true
+}
+```
 
-6. **Account recovery and preferences**
-   - [x] Connect Forgot password to a time-limited reset flow.
-   - [x] Make Remember me control session persistence.
-   - [x] Store reminder preferences and send daily reminders to opted-in players.
+Response (`201 Created`):
+```json
+{
+  "score": {
+    "id": "665f2b3c4d5e6f7a8b9c0e1f",
+    "category": "heatword",
+    "points": 920
+  },
+  "playerStats": {
+    "completedCount": 15,
+    "currentStreak": 4,
+    "longestStreak": 7,
+    "scores": {
+      "overall": 4250,
+      "word": 1200,
+      "crossword": 950,
+      "heatword": 2100
+    }
+  }
+}
+```
 
-7. **Role sync and session lifecycle**
-   - [x] Refresh browser roles and redirect users when workspace access changes.
-   - [x] Align cookie, JWT, and server session expiry.
-   - [x] Revoke sessions on logout and account suspension.
+---
 
-8. **API input and error handling**
-   - [x] Return JSON `400` errors for invalid request bodies and user IDs.
-   - [x] Validate admin search parameters and treat punctuation literally.
-   - [x] Return `409` for duplicate registrations, including concurrent requests.
+### Feedback & Admin Audit (`/api/feedback`, `/api/admin/audit`, `/api/workspace`)
 
-## Historical review findings
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/feedback` | `Creator`, `Administrator` | List player feedback for owned/all puzzles |
+| `POST` | `/api/feedback` | Authenticated | Submit feedback on a published puzzle |
+| `PATCH` | `/api/feedback/:id` | `Creator`, `Administrator` | Toggle feedback reviewed status |
+| `GET` | `/api/admin/audit?flagged=` | `Administrator` | List recent score submissions |
+| `PATCH` | `/api/admin/audit/:id/flag` | `Administrator` | Flag/unflag a score and adjust player totals |
+| `GET/POST/PATCH` | `/api/workspace/*` | Authenticated (`Creator`/`Administrator`) | Workspace puzzle management, moderation, and audit |
 
-An earlier inspection of the **GitHub snapshot**, before the integrated extension, identified these code-level issues:
+---
 
-- Several navigation actions targeted screens that `App.jsx` did not render, leaving the main content empty.
-- Registration accepted a one-character username and matching one-character passwords, despite the interface describing longer minimums.
-- The Login screen's Forgot password button had no action handler.
+## Project Structure
 
-The integrated extension adds explicit routes for the archive games, Heatword, leaderboard, player dashboard, creator pages, and administrator pages. This addresses the earlier missing-screen coverage in the provided integrated `App.jsx`, but the historical findings should not be treated as a completed end-to-end verification of the final repository. Registration validation and password-recovery behavior were not reverified. See [C04_REVIEW_NOTES.md](C04_REVIEW_NOTES.md) for the original verification scope and reproduction details.
-
-## Documentation
-
-- [Technical documentation](TECHNICAL_DOCUMENTATION.md)
-- [AI-assisted review record](C04_REVIEW_NOTES.md)
-- [Omar's declaration additions](OMAR_AI_DECLARATION.md)
-
-No backend service, database implementation, or production account system was included in the inspected GitHub snapshot.
+```text
+BrainBites/
+├── public/                 # Static assets
+├── server/                 # Express API & MongoDB layer
+│   ├── auth/               # Session token utilities
+│   ├── config/             # Environment validation, DB connection & migrations
+│   ├── controllers/        # Auth, password reset, and user controllers
+│   ├── middleware/         # JWT authentication & RBAC guards
+│   ├── models/             # Mongoose schemas (User, Session, Puzzle, Score, etc.)
+│   ├── routes/             # REST API route handlers
+│   ├── scripts/            # Admin bootstrap script
+│   ├── services/           # Email & reminder scheduler
+│   ├── utils/              # Server-side scoring & streak helpers
+│   ├── app.js              # Express app configuration
+│   ├── seed.js             # Sample data seeder
+│   └── server.js           # Server entry point
+├── src/                    # React frontend
+│   ├── components/         # Common UI, layout, and page sections
+│   ├── data/               # Fallback client fixtures
+│   ├── api.js              # Centralized API client
+│   ├── App.jsx             # Root router and auth/theme state
+│   └── main.jsx            # React DOM entry point
+├── .env.example            # Environment variable template
+├── package.json            # Scripts and dependencies
+└── vite.config.js          # Vite & API proxy configuration
+```
