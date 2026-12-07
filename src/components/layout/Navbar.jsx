@@ -3,36 +3,17 @@ import { Menu, X } from 'lucide-react';
 import BrandMark from '../common/BrandMark';
 import styles from './Navbar.module.css';
 
-/**
- * Workspace Navigation Tabs Configuration per Role
- */
-const WORKSPACE_NAV_LINKS = {
-    Guest: [
-        { id: 'home', label: 'Daily puzzle' },
-        { id: 'puzzles', label: 'Puzzles', sectionId: 'puzzle-library' },
-        { id: 'archive', label: 'Archive' },
-        { id: 'leaderboard', label: 'Leaderboard' },
-        { id: 'help', label: 'Help' }
-    ],
-    Player: [
-        { id: 'home', label: 'Daily puzzle' },
-        { id: 'puzzles', label: 'Puzzles', sectionId: 'puzzle-library' },
-        { id: 'archive', label: 'Archive' },
-        { id: 'leaderboard', label: 'Leaderboard' },
-        { id: 'help', label: 'Help' }
-    ],
-    Creator: [
-        { id: 'creator-overview', label: 'Overview' },
-        { id: 'creator-puzzles', label: 'My puzzles' },
-        { id: 'creator-editor', label: 'Create puzzle' },
-        { id: 'creator-feedback', label: 'Feedback' }
-    ],
-    Administrator: [
-        { id: 'admin-overview', label: 'Overview' },
-        { id: 'admin-users', label: 'Users' },
-        { id: 'admin-puzzles', label: 'Puzzles' },
-        { id: 'admin-audit', label: 'Score audit' }
-    ]
+const PLAY_LINKS = [
+    { id: 'home', label: 'Daily puzzle' },
+    { id: 'puzzles', label: 'Puzzles', sectionId: 'puzzle-library' },
+    { id: 'archive', label: 'Archive' },
+    { id: 'leaderboard', label: 'Leaderboard' },
+    { id: 'help', label: 'Help' }
+];
+
+const WORKSPACE_TABS = {
+    Creator: { label: 'Creator', variant: 'creator' },
+    Administrator: { label: 'Admin', variant: 'admin' }
 };
 
 /**
@@ -45,6 +26,7 @@ const WORKSPACE_NAV_LINKS = {
  * @param {Function} toggleTheme - Callback to toggle dark mode
  * @param {Function} onLogout - Callback to log out
  * @param {Function} onOpenWorkspace - Callback to open the account workspace
+ * @param {string[]} workspaceScreens - Screens available in the account's workspace
  */
 export default function Navbar({
     currentScreen,
@@ -53,7 +35,8 @@ export default function Navbar({
     theme,
     toggleTheme,
     onLogout,
-    onOpenWorkspace
+    onOpenWorkspace,
+    workspaceScreens
 }) {
     const role = user?.role ?? 'Guest';
     const [menuOpen, setMenuOpen] = useState(false);
@@ -122,9 +105,13 @@ export default function Navbar({
         };
     }, [menuOpen]);
 
-    // Retrieve active role links
-    const workspaceLinks = WORKSPACE_NAV_LINKS[role] || WORKSPACE_NAV_LINKS.Guest;
-    const activeLink = currentScreen === 'home' ? homeSection : currentScreen;
+    const workspaceTab = WORKSPACE_TABS[role];
+    const workspaceHome = workspaceScreens[0];
+    const links = workspaceTab
+        ? [...PLAY_LINKS, { id: workspaceHome, ...workspaceTab }]
+        : PLAY_LINKS;
+    const activeScreen = currentScreen === 'home' ? homeSection : currentScreen;
+    const activeLink = workspaceTab && workspaceScreens.includes(currentScreen) ? workspaceHome : activeScreen;
 
     // Handle navigation click with smooth section scrolling on Home
     const handleNavClick = (link) => {
@@ -164,14 +151,13 @@ export default function Navbar({
                     <b>BrainBites</b>
                 </button>
                 <nav className={styles.workspaceLinks} aria-label="Primary navigation">
-                    <span className={styles.workspaceLabel}>
-                        {role === 'Guest' ? 'Play' : role === 'Administrator' ? 'Admin' : role}
-                    </span>
-                    {workspaceLinks.map((link) => (
+                    <span className={styles.workspaceLabel}>Play</span>
+                    {links.map((link) => (
                         <button
                             key={link.id}
                             type="button"
                             className={styles.workspaceLink}
+                            data-workspace-tab={link.variant}
                             aria-current={activeLink === link.id ? 'location' : undefined}
                             onClick={() => handleNavClick(link)}
                         >
@@ -214,11 +200,12 @@ export default function Navbar({
                     </button>
                 </div>
                 <nav className={styles.drawerLinks} aria-label="Menu navigation">
-                    {workspaceLinks.map((link) => (
+                    {links.map((link) => (
                         <button
                             key={link.id}
                             type="button"
                             className={styles.drawerButton}
+                            data-workspace-tab={link.variant}
                             aria-current={activeLink === link.id ? 'location' : undefined}
                             onClick={() => handleNavClick(link)}
                         >

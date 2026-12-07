@@ -191,6 +191,7 @@ export default function App() {
                 toggleTheme={toggleTheme}
                 onLogout={handleLogout}
                 onOpenWorkspace={() => setScreen(allowedWorkspace[0] ?? 'home')}
+                workspaceScreens={allowedWorkspace}
             />
 
             {/* Main Content View Switcher */}

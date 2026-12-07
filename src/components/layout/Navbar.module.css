@@ -35,7 +35,7 @@
 .workspaceLink {
     display: inline-flex;
     align-items: center;
-    padding-inline: clamp(10px, 1.45vw, 24px);
+    padding-inline: clamp(8px, calc(2.4vw - 12px), 24px);
     border-inline: 1px solid transparent;
     color: inherit;
     font-size: clamp(0.875rem, 1.25vw, 1.125rem);
@@ -158,6 +158,31 @@
 .drawerButton[aria-current] {
     background: var(--accent);
     color: var(--accent-ink);
+}
+
+:is(.workspaceLink, .drawerButton)[data-workspace-tab="creator"] {
+    --workspace-fill: #f7a64b;
+    --workspace-hover: #ffbc73;
+    --workspace-text: var(--black);
+}
+
+:is(.workspaceLink, .drawerButton)[data-workspace-tab="admin"] {
+    --workspace-fill: #b32635;
+    --workspace-hover: #941f2c;
+    --workspace-text: var(--light);
+}
+
+:is(.workspaceLink, .drawerButton)[data-workspace-tab] {
+    background: var(--workspace-fill);
+    color: var(--workspace-text);
+}
+
+:is(.workspaceLink, .drawerButton)[data-workspace-tab]:hover {
+    background: var(--workspace-hover);
+}
+
+:is(.workspaceLink, .drawerButton)[data-workspace-tab][aria-current] {
+    box-shadow: inset 0 -3px currentColor;
 }
 
 .themeToggle {
