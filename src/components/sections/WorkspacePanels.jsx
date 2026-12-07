@@ -190,12 +190,12 @@ export function ScoreAudit() {
     </div>}</WorkspaceList>;
 }
 
-export function PlayerTools({ user, refreshSession }) {
+export function PlayerTools({ user, timeZone, refreshSession }) {
     const [preferenceNotice, setPreferenceNotice] = useState('');
     const [feedbackNotice, setFeedbackNotice] = useState('');
     const path = '/workspace/feedback-puzzles';
     return <>
-        <WorkspaceList path="/dashboard/stats">{({ playerStats, recentScores }) => <div className={styles.panel}>
+        <WorkspaceList path={`/dashboard/stats?timeZone=${encodeURIComponent(timeZone || 'UTC')}`}>{({ playerStats, recentScores }) => <div className={styles.panel}>
             <h2>Progress</h2>
             <p>{playerStats.completedCount} completed · {playerStats.currentStreak} day streak · {playerStats.scores.overall} points</p>
             {!!recentScores.length && <>

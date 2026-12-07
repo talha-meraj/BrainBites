@@ -11,7 +11,15 @@ export async function requestJson(path, { method, body, signal } = {}) {
         headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || data.error || 'The request failed.');
+    let data;
+    try {
+        data = await response.json();
+    } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+        if (response.ok) throw new Error('The BrainBites API returned an invalid response. Try again.');
+    }
+    if (!response.ok) {
+        throw new Error(data?.message || data?.error || `The BrainBites API request failed (HTTP ${response.status}). Try again.`);
+    }
     return data;
 }

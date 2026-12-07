@@ -12,8 +12,17 @@ import Session from '../server/models/Session.js';
 import Score from '../server/models/Score.js';
 import { Puzzle } from '../server/models/Puzzle.js';
 import { DailyChallenge } from '../server/models/DailyChallenge.js';
+import { crosswords, dailyCrosswordId } from '../src/data/crosswords.js';
+import heatwordDate from '../server/utils/heatwordDate.js';
 
 const env = { JWT_SECRET: randomUUID(), MONGODB_URI: 'mongodb://127.0.0.1:27017' };
+
+test('Heatword dates roll over at local midnight even before or after the UTC date changes', () => {
+    assert.equal(heatwordDate('Asia/Riyadh', new Date('2026-12-07T20:59:59Z')), '2026-12-07');
+    assert.equal(heatwordDate('Asia/Riyadh', new Date('2026-12-07T21:00:00Z')), '2026-12-08');
+    assert.equal(heatwordDate('America/Los_Angeles', new Date('2026-12-08T00:00:00Z')), '2026-12-07');
+    assert.equal(heatwordDate('Invalid/Zone'), null);
+});
 
 test('production requires HTTPS and limits proxy trust to loopback', () => {
     const production = { ...env, NODE_ENV: 'production', APP_PUBLIC_URL: 'https://example.test' };
@@ -78,6 +87,16 @@ test('launch API flows against a fresh local MongoDB database', async () => {
         const player = await account('testplayer');
         const creator = await account('testcreator', 'Creator');
         const admin = await account('testadmin', 'Administrator');
+        const { data: dailyBefore } = await call('/daily-completions', { cookie: player });
+        assert.deepEqual(dailyBefore, { date: today, heatwordDate: today, heatword: null, crossword: null });
+        await call('/daily-completions', { status: 401 });
+        const crossword = { date: today, timeSeconds: 32, grid: crosswords[dailyCrosswordId].solution.join('') };
+        const saveCrossword = (body, status) => call('/daily-completions/crossword', { method: 'PUT', status, body, cookie: player });
+        await saveCrossword({ ...crossword, grid: 'INVALID' }, 400);
+        await saveCrossword({ ...crossword, date: '2000-01-01' }, 409);
+        await saveCrossword(crossword, 200);
+        const { data: repeatedCrossword } = await saveCrossword({ ...crossword, timeSeconds: 40 }, 200);
+        assert.equal(repeatedCrossword.crossword.timeSeconds, 32);
         await call('/auth/me', { cookie: player });
         await call('/users', { cookie: player, status: 403 });
         await call('/users', { cookie: admin });
@@ -113,6 +132,36 @@ test('launch API flows against a fresh local MongoDB database', async () => {
             body: { attemptId: attempt.id, guess: 'STONE', expectedGuesses: 1 } });
         assert.equal(win.won, true);
         assert.ok(win.timeSeconds >= 1);
+        assert.equal(win.date, today);
+        const { data: dailyAfter } = await call('/daily-completions', { cookie: player });
+        assert.deepEqual(dailyAfter, { date: today, heatwordDate: today, heatword: { timeSeconds: win.timeSeconds, guessesUsed: 2 }, crossword: { timeSeconds: 32 } });
+        assert.deepEqual((await call('/daily-completions', { cookie: creator })).data, dailyBefore);
+
+        const now = new Date();
+        const timeZone = ['Pacific/Kiritimati', 'Pacific/Pago_Pago'].find(zone => heatwordDate(zone, now) !== today);
+        const localDate = heatwordDate(timeZone, now);
+        await DailyChallenge.create({ date: localDate, answerWord: 'BRAVE', maxGuesses: 3 });
+        const localQuery = `?timeZone=${encodeURIComponent(timeZone)}`;
+        assert.equal((await call(`/heatword/daily${localQuery}`)).data.date, localDate);
+        await call('/heatword/attempts', { method: 'POST', body: { round: 1 }, status: 400 });
+        await call('/heatword/attempts', { method: 'POST', body: { timeZone: 'Invalid/Zone' }, status: 400 });
+        const { data: guestAttempt } = await call('/heatword/attempts', { method: 'POST', body: { timeZone }, status: 201 });
+        assert.equal(guestAttempt.date, localDate);
+        const guestGuess = { attemptId: guestAttempt.id, guess: 'STONE', expectedGuesses: 0 };
+        await call('/heatword/guess', { method: 'POST', body: guestGuess, status: 404 });
+        await call('/heatword/guess', { method: 'POST', body: { ...guestGuess, timeZone } });
+        const { data: resumedGuest } = await call('/heatword/attempts', { method: 'POST', body: { timeZone, attemptId: guestAttempt.id } });
+        assert.equal(resumedGuest.id, guestAttempt.id);
+        assert.equal(resumedGuest.guesses[0].word, 'STONE');
+        const { data: localAttempt } = await call('/heatword/attempts', { method: 'POST', body: { timeZone }, cookie: player });
+        assert.equal(localAttempt.date, localDate);
+        assert.notEqual(localAttempt.id, attempt.id);
+        const localGuess = { attemptId: localAttempt.id, guess: 'BRAVE', expectedGuesses: 0, timeZone };
+        await call('/heatword/guess', { method: 'POST', body: localGuess, cookie: player });
+        const { data: localResults } = await call(`/daily-completions${localQuery}`, { cookie: player });
+        assert.equal(localResults.heatwordDate, localDate);
+        assert.equal(localResults.heatword.guessesUsed, 1);
+        assert.deepEqual(localResults.crossword, { timeSeconds: 32 });
 
         const record = () => call('/scores', { method: 'POST', cookie: player, body: { attemptId: attempt.id } });
         const [saved, retry] = await Promise.all([record(), record()]);

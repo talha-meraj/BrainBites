@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check, RotateCcw } from 'lucide-react';
 import PuzzleVictory, { usePuzzleVictory } from '../common/PuzzleVictory';
+import CompletedPuzzleComponent from '../common/CompletedPuzzleComponent';
 import archiveStyles from './ArchiveGame.module.css';
 import styles from './MiniCrossword.module.css';
 
@@ -136,7 +137,7 @@ function CrosswordClueList({ heading, entries, activeEntry, onSelect }) {
     </section>;
 }
 
-export default function CrosswordGame({ puzzle, playerId }) {
+export default function CrosswordGame({ puzzle, playerId, completion, onComplete }) {
     const { size, solution, entries, numbers } = puzzle;
     const emptyGrid = () => solution.map(() => '');
     const firstCell = entries[0].start;
@@ -144,7 +145,7 @@ export default function CrosswordGame({ puzzle, playerId }) {
     const [selected, setSelected] = useState(firstCell);
     const [direction, setDirection] = useState('Across');
     const [checked, setChecked] = useState(false);
-    const { victory, celebrate, resetVictory, closeVictory } = usePuzzleVictory('crossword', playerId);
+    const { victory, celebrate, resetVictory, closeVictory, elapsedSeconds } = usePuzzleVictory('crossword', playerId);
     const inputs = useRef([]);
     const matchingEntries = entries.filter(({ cells }) => cells.includes(selected));
     const activeEntry = matchingEntries.find((entry) => entry.direction === direction) ?? matchingEntries[0];
@@ -164,7 +165,9 @@ export default function CrosswordGame({ puzzle, playerId }) {
         setChecked(false);
         if (!letter) return;
         if (isSolved(nextLetters)) {
-            celebrate();
+            const timeSeconds = elapsedSeconds();
+            celebrate(undefined, timeSeconds);
+            onComplete?.(timeSeconds, nextLetters.map((value, position) => solution[position] === '#' ? '#' : value).join(''));
             return;
         }
 
@@ -215,6 +218,10 @@ export default function CrosswordGame({ puzzle, playerId }) {
         focusCell(entry.cells.find((index) => !letters[index]) ?? entry.start);
     }
 
+    if (completion && !victory) {
+        return <CompletedPuzzleComponent title={puzzle.title} result={completion} />;
+    }
+
     return <div className={`${archiveStyles.gamePanel} ${styles.panel}`} style={{ '--grid-size': size, '--board-width': `${Math.min(size * 68, 510)}px` }}>
         <p className={styles.activeClue} id="mini-crossword-clue" aria-live="polite">
             <strong>{activeEntry.number} {activeEntry.direction}</strong> {activeEntry.clue}
@@ -259,7 +266,7 @@ export default function CrosswordGame({ puzzle, playerId }) {
             </div>
         </div>
         <button type="button" className={archiveStyles.primaryButton} onClick={() => setChecked(true)} disabled={solved || !letters.some(Boolean)}><Check size={16} /> Check puzzle</button>
-        <button type="button" className={archiveStyles.secondaryButton} onClick={reset}><RotateCcw size={16} /> Start over</button>
+        {!completion && <button type="button" className={archiveStyles.secondaryButton} onClick={reset}><RotateCcw size={16} /> Start over</button>}
         <div role="status">
             {solved && <p className={archiveStyles.feedback}>Crossword solved!</p>}
             {!solved && checked && <p className={archiveStyles.feedback}>{mistakes ? `${mistakes} ${mistakes === 1 ? 'letter needs' : 'letters need'} another look.` : 'The letters you’ve filled in are correct.'}</p>}

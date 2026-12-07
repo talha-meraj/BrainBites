@@ -56,10 +56,12 @@ export default function Navbar({
     onOpenWorkspace
 }) {
     const role = user?.role ?? 'Guest';
-    // Mobile drawer open state
     const [menuOpen, setMenuOpen] = useState(false);
     const [homeSection, setHomeSection] = useState('home');
     const header = useRef(null);
+    const menuButton = useRef(null);
+    const drawer = useRef(null);
+    const closeButton = useRef(null);
     useEffect(() => {
         if (currentScreen !== 'home') { setHomeSection('home'); return; }
         const library = document.getElementById('puzzle-library');
@@ -88,28 +90,37 @@ export default function Navbar({
         };
     }, [currentScreen]);
 
-    // Close the drawer when navigating, and support Escape and scroll locking.
     useEffect(() => {
         if (!menuOpen) return;
+        const trigger = menuButton.current;
+        const focusFrame = requestAnimationFrame(() => closeButton.current?.focus());
         const onKeyDown = (event) => {
-            if (event.key === 'Escape') setMenuOpen(false);
+            if (event.key === 'Escape') {
+                setMenuOpen(false);
+            }
+            if (event.key !== 'Tab') return;
+
+            const buttons = drawer.current?.querySelectorAll('button:not(:disabled)');
+            const first = buttons?.[0];
+            const last = buttons?.[buttons.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last?.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first?.focus();
+            }
         };
         const previousOverflow = document.body.style.overflow;
         document.body.style.overflow = 'hidden';
         document.addEventListener('keydown', onKeyDown);
         return () => {
+            cancelAnimationFrame(focusFrame);
             document.body.style.overflow = previousOverflow;
             document.removeEventListener('keydown', onKeyDown);
+            trigger?.focus();
         };
     }, [menuOpen]);
-
-    useEffect(() => {
-        const onResize = () => {
-            if (window.innerWidth > 900) setMenuOpen(false);
-        };
-        window.addEventListener('resize', onResize);
-        return () => window.removeEventListener('resize', onResize);
-    }, []);
 
     // Retrieve active role links
     const workspaceLinks = WORKSPACE_NAV_LINKS[role] || WORKSPACE_NAV_LINKS.Guest;
@@ -142,148 +153,110 @@ export default function Navbar({
 
     return (
         <header className={styles.siteHeader} ref={header}>
-            {menuOpen && (
+            <div className={styles.workspaceNav} inert={menuOpen || undefined}>
                 <button
                     type="button"
-                    className={styles.drawerBackdrop}
-                    aria-label="Close navigation menu"
-                    onClick={() => setMenuOpen(false)}
-                />
-            )}
-            {/* Tier 1: Brand Row */}
-            <div className={styles.brandRow}>
-                {/* Brand Logo & Title */}
-                <button
-                    type="button"
-                    onClick={() => setScreen('home')}
+                    onClick={() => handleNavClick({ id: 'home' })}
                     className={styles.logo}
-                    title="Return to BrainBites Home"
+                    aria-label="BrainBites home"
                 >
-                    <BrandMark size="large" />
+                    <BrandMark />
                     <b>BrainBites</b>
                 </button>
-            
-                {/* Mobile Navigation Drawer */}
-                <nav
-                    id="main-navigation"
-                    aria-label="Main navigation"
-                    className={`${styles.mainNav} ${menuOpen ? styles.navOpen : ''}`}
-                    aria-hidden={!menuOpen}
-                    inert={!menuOpen ? true : undefined}
-                >
-                    <div className={styles.drawerHeading}>
-                        <strong>Navigation</strong>
-                        <button type="button" aria-label="Close navigation menu" onClick={() => setMenuOpen(false)}>
-                            <X size={22} />
-                        </button>
-                    </div>
-                    {/* Navigation Links */}
+                <nav className={styles.workspaceLinks} aria-label="Primary navigation">
+                    <span className={styles.workspaceLabel}>
+                        {role === 'Guest' ? 'Play' : role === 'Administrator' ? 'Admin' : role}
+                    </span>
                     {workspaceLinks.map((link) => (
                         <button
-                            key={link.label}
+                            key={link.id}
                             type="button"
-                            className={`${styles.mobileNavLink} ${activeLink === link.id ? styles.mobileNavActive : ''}`}
+                            className={styles.workspaceLink}
                             aria-current={activeLink === link.id ? 'location' : undefined}
                             onClick={() => handleNavClick(link)}
                         >
                             {link.label}
                         </button>
                     ))}
-
-                    {/* Mobile Account Actions */}
-                    <div className={styles.mobileAccountActions}>
-                        {!user ? (
-                            <>
-                                <button type="button" onClick={() => { setScreen('login'); setMenuOpen(false); }}>
-                                    Log in
-                                </button>
-                                <button type="button" onClick={() => { setScreen('register'); setMenuOpen(false); }}>
-                                    Register
-                                </button>
-                            </>
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    onLogout();
-                                    setMenuOpen(false);
-                                }}
-                            >
-                                Log out
-                            </button>
-                        )}
-                    </div>
                 </nav>
-
-                {/* Top Actions Controls */}
-                <div className={styles.topActions}>
-                    {/* Dark Mode Pill Slider Switch */}
+                <button
+                    type="button"
+                    ref={menuButton}
+                    className={styles.menuButton}
+                    aria-label="Open navigation menu"
+                    aria-controls="navigation-drawer"
+                    aria-expanded={menuOpen}
+                    onClick={() => setMenuOpen(true)}
+                >
+                    <Menu size={22} aria-hidden="true" />
+                </button>
+            </div>
+            {menuOpen && (
+                <div
+                    className={styles.drawerBackdrop}
+                    aria-hidden="true"
+                    onClick={() => setMenuOpen(false)}
+                />
+            )}
+            <div
+                id="navigation-drawer"
+                ref={drawer}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="navigation-drawer-title"
+                className={`${styles.drawer} ${menuOpen ? styles.drawerOpen : ''}`}
+                inert={!menuOpen || undefined}
+            >
+                <div className={styles.drawerHeading}>
+                    <strong id="navigation-drawer-title">Navigation</strong>
+                    <button type="button" ref={closeButton} aria-label="Close navigation menu" onClick={() => setMenuOpen(false)}>
+                        <X size={22} aria-hidden="true" />
+                    </button>
+                </div>
+                <nav className={styles.drawerLinks} aria-label="Menu navigation">
+                    {workspaceLinks.map((link) => (
+                        <button
+                            key={link.id}
+                            type="button"
+                            className={styles.drawerButton}
+                            aria-current={activeLink === link.id ? 'location' : undefined}
+                            onClick={() => handleNavClick(link)}
+                        >
+                            {link.label}
+                        </button>
+                    ))}
+                </nav>
+                <div className={styles.drawerActions}>
                     <button
                         type="button"
-                        className={styles.themeToggle}
+                        className={`${styles.drawerButton} ${styles.themeToggle}`}
                         onClick={toggleTheme}
-                        aria-label="Toggle dark mode"
                         aria-pressed={theme === 'dark'}
                     >
                         <span>Dark mode</span>
-                        <i className={theme === 'dark' ? styles.toggleOn : ''} />
+                        <span className={styles.themeTrack} aria-hidden="true" />
                     </button>
-
-                    {/* User Status / Auth CTA Button matching Figma */}
-                    {!user ? (
-                        <button
-                            type="button"
-                            className={styles.authButton}
-                            onClick={() => setScreen('login')}
-                        >
-                            Login / Sign up
-                        </button>
-                    ) : (
-                        <button
-                            type="button"
-                            className={styles.userChip}
-                            onClick={onOpenWorkspace}
-                        >
-                            <span className={styles.chipInitial}>{user.avatarInitial || role[0]}</span>
-                            {role}
-                        </button>
-                    )}
-
-                    {/* Mobile Hamburger Menu Toggle Button */}
-                    <button
-                        type="button"
-                        className={styles.menuButton}
-                        aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-                        aria-controls="main-navigation"
-                        aria-expanded={menuOpen}
-                        onClick={() => setMenuOpen(!menuOpen)}
-                    >
-                        {menuOpen ? <X size={19} /> : <Menu size={19} />}
-                    </button>
-                </div>
-            </div>
-
-            {/* Tier 2: Workspace Navigation Black Bar */}
-            <div className={styles.workspaceNav}>
-                <span className={styles.prototypeLabel}>
-                    {role === 'Guest' ? 'Play' : role === 'Administrator' ? 'Admin' : role}
-                </span>
-                <nav className={styles.prototypeLinks} aria-label="Primary navigation">
-                    {workspaceLinks.map((link) => {
-                        const isActive = activeLink === link.id;
-                        return (
-                            <button
-                                key={link.label}
-                                type="button"
-                                className={`${styles.workspaceLinkBtn} ${isActive ? styles.active : ''}`}
-                                aria-current={isActive ? 'location' : undefined}
-                                onClick={() => handleNavClick(link)}
-                            >
-                                {link.label}
+                    {user ? (
+                        <>
+                            <button type="button" className={styles.drawerButton} onClick={() => { onOpenWorkspace(); setMenuOpen(false); }}>
+                                <span className={styles.chipInitial} aria-hidden="true">{user.avatarInitial || role[0]}</span>
+                                {role} workspace
                             </button>
-                        );
-                    })}
-                </nav>
+                            <button type="button" className={styles.drawerButton} onClick={() => { onLogout(); setMenuOpen(false); }}>
+                                Log out
+                            </button>
+                        </>
+                    ) : (
+                        <>
+                            <button type="button" className={styles.drawerButton} onClick={() => handleNavClick({ id: 'login' })}>
+                                Log in
+                            </button>
+                            <button type="button" className={styles.drawerButton} onClick={() => handleNavClick({ id: 'register' })}>
+                                Register
+                            </button>
+                        </>
+                    )}
+                </div>
             </div>
         </header>
     );

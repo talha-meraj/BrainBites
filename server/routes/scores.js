@@ -5,14 +5,17 @@ import { authenticate } from '../middleware/authMiddleware.js';
 import rateLimit from '../middleware/rateLimit.js';
 import { calculatePoints } from '../utils/scoring.js';
 import { rankedStatsFor } from '../utils/rankedStats.js';
+import heatwordDate from '../utils/heatwordDate.js';
 
 const router = express.Router();
 
 router.post('/', rateLimit(30, 60_000), authenticate, async (req, res) => {
-    const { attemptId } = req.body ?? {};
+    const { attemptId, timeZone } = req.body ?? {};
     if (typeof attemptId !== 'string' || !/^[a-f0-9-]{36}$/.test(attemptId)) {
         return res.status(400).json({ error: 'A verified daily Heatword attempt is required.' });
     }
+    const localDate = heatwordDate(timeZone);
+    if (!localDate) return res.status(400).json({ error: 'Invalid time zone.' });
     const attempt = await HeatwordAttempt.findOne({ _id: attemptId, userId: req.user.id,
         rankedKey: { $exists: true }, won: true, finishedAt: { $exists: true }, expiresAt: { $gt: new Date() } }).lean();
     if (!attempt) return res.status(404).json({ error: 'No eligible daily Heatword win was found.' });
@@ -41,7 +44,7 @@ router.post('/', rateLimit(30, 60_000), authenticate, async (req, res) => {
         score = await Score.findOne(match);
         if (!score) throw error;
     }
-    return res.json({ score, stats: await rankedStatsFor(req.user) });
+    return res.json({ score, stats: await rankedStatsFor(req.user, localDate) });
 });
 
 export default router;

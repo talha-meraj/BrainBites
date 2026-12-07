@@ -34,7 +34,7 @@ BrainBites is a full-stack web application for daily word and logic puzzles, pla
 | `server/middleware/authStub.js` | Re-exports `authenticate` as `requireAuth` and `requireRole` for route modules |
 | `server/controllers/` | `authController.js`, `passwordController.js`, `userController.js` |
 | `server/routes/` | `authRoutes.js`, `userRoutes.js`, `puzzles.js`, `heatword.js`, `scores.js`, `leaderboard.js`, `dashboard.js`, `feedback.js`, `audit.js`, `workspaceRoutes.js` |
-| `server/utils/scoring.js` | Server-side point calculation and UTC daily streak computation |
+| `server/utils/scoring.js` | Server-side point calculation |
 | `server/services/mail.js` | Nodemailer transport for password resets and scheduled daily opt-in player reminders |
 | `server/scripts/bootstrapAdmin.js` | CLI utility to promote the first `Administrator` account |
 | `server/seed.js` | Populates initial published puzzles, daily Heatword challenge, and sample leaderboard records |
@@ -66,7 +66,8 @@ BrainBites is a full-stack web application for daily word and logic puzzles, pla
   - `Administrator`: Search/suspend/restore users, update roles, moderate/block puzzles, audit and flag/unflag scores.
 - **Server-Side Game Integrity:**
   - `GET /api/heatword/daily` omits `answerWord`; `POST /api/heatword/guess` grades guesses on the server and only reveals `answer` once the round is won or exhausted.
-  - Signed-in players have one server-recorded daily attempt. `POST /api/scores` derives the points from a completed winning attempt and stores one score per player and UTC day.
+  - Daily Heatword uses the player's local calendar date. Signed-in players have one server-recorded daily attempt, and `POST /api/scores` stores one verified win per player and date. Guests resume on the same browser.
+  - Infinite Heatword grades with the same rules in the browser and keeps progress only in memory for the current round.
   - Leaderboards and player streaks are derived from verified score records. Flagging a score excludes it from the next rankings read. Historical unverified scores remain available for audit.
 
 ---

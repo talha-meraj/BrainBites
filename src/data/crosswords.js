@@ -29,6 +29,8 @@ function buildCrossword(title, rows, clues) {
     return { title, size, solution, numbers, entries: [...across, ...down] };
 }
 
+export const dailyCrosswordId = 'mini-crossword';
+
 export const crosswords = {
     'mini-crossword': buildCrossword('Mini Crossword', ['CAT##', 'ORE##', 'WENCH', '##EGO', '##TIE'], {
         CAT: 'Pet that might purr on your lap',

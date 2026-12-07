@@ -9,6 +9,7 @@ import dashboardRoutes from './routes/dashboard.js';
 import auditRoutes from './routes/audit.js';
 import puzzlesRoutes from './routes/puzzles.js';
 import heatwordRoutes from './routes/heatword.js';
+import dailyCompletions from './routes/dailyCompletions.js';
 import feedbackRoutes from './routes/feedback.js';
 import { createMailer } from './services/mail.js';
 import cookieParser from 'cookie-parser';
@@ -73,6 +74,7 @@ export default function createApp(config) {
     app.use('/api/admin/audit', auditRoutes);
     app.use('/api/puzzles', puzzlesRoutes);
     app.use('/api/heatword', heatwordRoutes);
+    app.use('/api/daily-completions', dailyCompletions);
     app.use('/api/feedback', feedbackRoutes);
 
     app.get('/api/health', (req, res) => {

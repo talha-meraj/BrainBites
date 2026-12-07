@@ -12,6 +12,8 @@ import Leaderboard from './components/sections/Leaderboard';
 import ArchiveGame from './components/sections/ArchiveGame';
 import Heatword from './components/sections/Heatword';
 import WorkspaceDemo from './components/sections/WorkspaceDemo';
+import { dailyCrosswordId } from './data/crosswords';
+import useDailyCompletions from './useDailyCompletions';
 
 const workspaces = {
     Administrator: ['admin-overview', 'admin-users', 'admin-puzzles', 'admin-audit'],
@@ -42,6 +44,7 @@ export default function App() {
     const [logoutError, setLogoutError] = useState('');
     const sessionCheck = useRef(null);
     const user = session?.user;
+    const dailyCompletions = useDailyCompletions(user?.id);
     const signedIn = Boolean(user);
     const allowedWorkspace = workspaces[user?.role] ?? [];
     const currentScreen = workspaceScreens.has(screen) && !allowedWorkspace.includes(screen)
@@ -180,7 +183,6 @@ export default function App() {
                 Skip to content
             </a>
 
-            {/* Two-Tier Sticky Navigation Header */}
             <Navbar
                 currentScreen={currentScreen}
                 setScreen={setScreen}
@@ -197,7 +199,7 @@ export default function App() {
                 {accountNotice && currentScreen === 'login' && <p role="status">{accountNotice}</p>}
 
                 {currentScreen === 'home' && (
-                    <Home setScreen={setScreen} onPlayArchived={playArchivedPuzzle} />
+                    <Home setScreen={setScreen} onPlayArchived={playArchivedPuzzle} dailyCompletions={dailyCompletions} />
                 )}
 
                 {currentScreen === 'login' && (
@@ -232,13 +234,35 @@ export default function App() {
                     />
                 )}
 
+                {currentScreen === 'daily-crossword' && (
+                    <ArchiveGame
+                        key={`${dailyCompletions.date}:${user?.id ?? 'guest'}`}
+                        puzzleId={dailyCrosswordId}
+                        setScreen={setScreen}
+                        playerId={user?.id}
+                        daily
+                        completion={dailyCompletions.crossword}
+                        onComplete={dailyCompletions.recordCrossword}
+                    />
+                )}
+
                 {currentScreen === 'leaderboard' && (
                     <Leaderboard setScreen={setScreen} />
                 )}
 
                 {currentScreen === 'heatword' && (
-                    <Heatword setScreen={setScreen} playerId={user?.id} />
+                    <Heatword
+                        key={`daily:${dailyCompletions.heatwordDate}:${user?.id ?? 'guest'}`}
+                        setScreen={setScreen}
+                        playerId={user?.id}
+                        timeZone={dailyCompletions.timeZone}
+                        completion={dailyCompletions.heatword}
+                        guestAttemptId={dailyCompletions.guestAttemptId}
+                        onAttempt={dailyCompletions.recordHeatword}
+                    />
                 )}
+
+                {currentScreen === 'heatword-infinite' && <Heatword key="infinite" setScreen={setScreen} infinite />}
 
                 {allowedWorkspace.includes(currentScreen) && (
                     <WorkspaceDemo
@@ -247,6 +271,7 @@ export default function App() {
                         setScreen={setScreen}
                         refreshSession={refreshSession}
                         user={user}
+                        timeZone={dailyCompletions.timeZone}
                     />
                 )}
             </main>

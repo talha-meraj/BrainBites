@@ -152,7 +152,7 @@ function WrittenPuzzle({ puzzle }) {
     </form>;
 }
 
-export default function ArchiveGame({ puzzleId, setScreen, playerId }) {
+export default function ArchiveGame({ puzzleId, setScreen, playerId, daily = false, completion, onComplete }) {
     const crossword = crosswords[puzzleId];
     const initialType = gameNames[puzzleId] ? puzzleId : 'teaser';
     const [puzzleData, setPuzzleData] = useState(null);
@@ -190,10 +190,10 @@ export default function ArchiveGame({ puzzleId, setScreen, playerId }) {
         : fallbackMemorySymbols;
 
     return <section className={crossword ? `${styles.standardPage} ${styles.crosswordPage}` : styles.standardPage}>
-        <button type="button" className={styles.backButton} onClick={() => setScreen('archive')}><ArrowLeft size={17} /> Back to archive</button>
-        <header className={styles.sectionTitle}><span className={styles.eyebrow}>ARCHIVE / PUZZLE</span><h1>{title}</h1><p>Practice puzzle · Playable archive</p></header>
+        <button type="button" className={styles.backButton} onClick={() => setScreen(daily ? 'home' : 'archive')}><ArrowLeft size={17} /> {daily ? 'Back to home' : 'Back to archive'}</button>
+        <header className={styles.sectionTitle}><span className={styles.eyebrow}>{daily ? 'DAILY CHALLENGE / CROSSWORD' : 'ARCHIVE / PUZZLE'}</span><h1>{title}</h1>{!daily && <p>Practice puzzle · Playable archive</p>}</header>
         {crossword ? (
-            <CrosswordGame key={puzzleId} puzzle={crossword} playerId={playerId} />
+            <CrosswordGame key={puzzleId} puzzle={crossword} playerId={playerId} completion={completion} onComplete={onComplete} />
         ) : puzzleData?.hasAnswer ? (
             <WrittenPuzzle key={puzzleData._id} puzzle={puzzleData} />
         ) : !puzzleData && !hasFallback ? (

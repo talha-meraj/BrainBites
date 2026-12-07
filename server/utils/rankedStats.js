@@ -9,7 +9,7 @@ const scoreAccumulator = Object.fromEntries(scoreCategories.map((category) => [c
 }]));
 const dayMs = 86_400_000;
 
-function toStats(row = {}) {
+function toStats(row = {}, day = Math.floor(Date.now() / dayMs)) {
     const dates = (row.dates ?? []).filter(Boolean).sort();
     let longestStreak = 0;
     let streak = 0;
@@ -24,7 +24,7 @@ function toStats(row = {}) {
         userId: row._id,
         username: row.username,
         completedCount: row.completedCount ?? 0,
-        currentStreak: previousDay >= Math.floor(Date.now() / dayMs) - 1 ? streak : 0,
+        currentStreak: previousDay >= day - 1 ? streak : 0,
         longestStreak,
         lastPlayedDate: dates.at(-1) ?? null,
         bestTimeSeconds: row.bestTimeSeconds ?? null,
@@ -42,9 +42,9 @@ function groupScores(match) {
     } }];
 }
 
-export async function rankedStatsFor(user) {
+export async function rankedStatsFor(user, localDate) {
     const [row] = await Score.aggregate(groupScores({ userId: user.id }));
-    return toStats({ ...row, _id: user.id, username: user.username });
+    return toStats({ ...row, _id: user.id, username: user.username }, localDate && Date.parse(localDate) / dayMs);
 }
 
 export async function rankedLeaderboard(category, limit) {
@@ -59,5 +59,5 @@ export async function rankedLeaderboard(category, limit) {
         { $sort: { [category]: -1, username: 1, _id: 1 } },
         { $limit: limit }
     ]);
-    return rows.map(toStats);
+    return rows.map((row) => toStats(row));
 }

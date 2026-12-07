@@ -2,7 +2,9 @@ import apiFetch from '../../api';
 import { useEffect, useState } from 'react';
 import { Star, Trophy, ArrowRight, Grid2X2 } from 'lucide-react';
 import Button from '../common/Button';
+import CompletedPuzzleComponent from '../common/CompletedPuzzleComponent';
 import Tag from '../common/Tag';
+import { dailyCrosswordId } from '../../data/crosswords';
 import { puzzles, pastArchives } from '../../data/initialPuzzles';
 import styles from './Home.module.css';
 
@@ -24,7 +26,7 @@ const formatTime = (secs) => {
  *
  * @param {Function} setScreen - Router dispatcher to navigate to other screens
  */
-export default function Home({ setScreen, onPlayArchived }) {
+export default function Home({ setScreen, onPlayArchived, dailyCompletions }) {
     // Navigation helper
     const go = (target) => setScreen(target);
 
@@ -64,11 +66,22 @@ export default function Home({ setScreen, onPlayArchived }) {
             {/* Prime Daily Feature Section */}
             <section className={styles.dailyFeature}>
                 {/* Left Column: Today's Featured Challenge */}
-                <div className={styles.dailyChallenge}>
+                {dailyCompletions.heatword ? (
+                    <CompletedPuzzleComponent title="Daily Heatword" result={dailyCompletions.heatword} heading="h1">
+                        <div className={styles.buttonRow}>
+                            <button type="button" className={styles.quietLink} onClick={() => go('heatword')}>
+                                View result <ArrowRight size={15} />
+                            </button>
+                            <button type="button" className={styles.quietLink} onClick={() => go('heatword-infinite')}>
+                                Play Infinite Heatword <ArrowRight size={15} />
+                            </button>
+                        </div>
+                    </CompletedPuzzleComponent>
+                ) : <div className={styles.dailyChallenge}>
                     {/* Challenge Topline */}
                     <div className={styles.challengeTopline}>
                         <span>
-                            <i /> Today's challenge
+                            <i /> Daily Heatword
                         </span>
                         <hr />
                     </div>
@@ -116,8 +129,11 @@ export default function Home({ setScreen, onPlayArchived }) {
                         {/* Action Buttons Row */}
                         <div className={styles.buttonRow}>
                             <Button onClick={() => go('heatword')}>
-                                Play today's puzzle <ArrowRight size={17} />
+                                Play Daily Heatword <ArrowRight size={17} />
                             </Button>
+                            <button type="button" className={styles.quietLink} onClick={() => go('heatword-infinite')}>
+                                Play Infinite Heatword <ArrowRight size={15} />
+                            </button>
                             <button
                                 type="button"
                                 className={styles.quietLink}
@@ -128,7 +144,7 @@ export default function Home({ setScreen, onPlayArchived }) {
                         </div>
 
                     </div>
-                </div>
+                </div>}
 
                 {/* Right Column: Global Fastest Solvers Leaderboard Aside */}
                 <aside className={styles.dailyRankings}>
@@ -177,7 +193,9 @@ export default function Home({ setScreen, onPlayArchived }) {
 
                 {/* Puzzle Cards Grid */}
                 <div className={styles.cardGrid}>
-                    {puzzleList.map((puzzle) => (
+                    {puzzleList.map((puzzle) => puzzle.id === dailyCrosswordId && dailyCompletions.crossword ? (
+                        <CompletedPuzzleComponent key={puzzle.id} title={puzzle.title} result={dailyCompletions.crossword} heading="h3" />
+                    ) : (
                         <article className={styles.puzzleCard} key={puzzle._id || puzzle.title}>
                             {/* Card Glyph Badge */}
                             <div
@@ -198,7 +216,7 @@ export default function Home({ setScreen, onPlayArchived }) {
                             {/* Card Body & Details */}
                             <div className={styles.cardBody}>
                                 <div className={styles.cardTop}>
-                                    <Tag>{puzzle.type}</Tag>
+                                    <Tag>{puzzle.id === dailyCrosswordId ? 'Daily crossword' : puzzle.type}</Tag>
                                 </div>
                                 <h3>{puzzle.title}</h3>
                                 <p>{puzzle.description}</p>
@@ -211,7 +229,9 @@ export default function Home({ setScreen, onPlayArchived }) {
                                     </span>
                                     <button
                                         type="button"
-                                        onClick={() => onPlayArchived(puzzle.slug || puzzle._id || puzzle.id)}
+                                        onClick={() => puzzle.id === dailyCrosswordId
+                                            ? go('daily-crossword')
+                                            : onPlayArchived(puzzle.slug || puzzle._id || puzzle.id)}
                                         aria-label={`Play ${puzzle.title}`}
                                     >
                                         Play →

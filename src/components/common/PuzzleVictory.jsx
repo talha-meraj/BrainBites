@@ -8,7 +8,7 @@ function readCount(value) {
     return Number.isSafeInteger(value) && value >= 0 ? value : 0;
 }
 
-export function usePuzzleVictory(game, playerId) {
+export function usePuzzleVictory(game, playerId, { persist = true } = {}) {
     const [victory, setVictory] = useState(null);
     const startedAt = useRef(performance.now());
     const recorded = useRef(false);
@@ -20,6 +20,11 @@ export function usePuzzleVictory(game, playerId) {
         if (recorded.current) return;
         recorded.current = true;
         const timeSeconds = verifiedSeconds ?? elapsedSeconds();
+        const phrase = phrases[Math.floor(Math.random() * phrases.length)];
+        if (!persist) {
+            setVictory({ phrase, timeSeconds, game, guesses });
+            return;
+        }
         let previous = inMemoryTotals.current[storageKey];
         try {
             previous = JSON.parse(localStorage.getItem(storageKey)) ?? previous;
@@ -36,7 +41,6 @@ export function usePuzzleVictory(game, playerId) {
             // The completion dialog still works with in-memory totals.
         }
 
-        const phrase = phrases[Math.floor(Math.random() * phrases.length)];
         setVictory({ phrase, timeSeconds, game, wins: totals[game], guesses });
     }
 
@@ -78,7 +82,7 @@ export default function PuzzleVictory({ puzzle, victory, onClose }) {
         </div>
         <dl className={styles.stats}>
             <div><dt>Solve time</dt><dd>{formatTime(timeSeconds)}</dd></div>
-            <div><dt>{game === 'heatword' ? 'Heatword wins' : 'Crossword wins'}</dt><dd>{wins}</dd></div>
+            {wins != null && <div><dt>{game === 'heatword' ? 'Heatword wins' : 'Crossword wins'}</dt><dd>{wins}</dd></div>}
         </dl>
         <Button onClick={onClose} className={styles.continue}>Continue</Button>
     </dialog>;

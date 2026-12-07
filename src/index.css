@@ -60,7 +60,7 @@
 
     /* Layout Constraints */
     --page-width: 1440px;
-    --nav-height: 80px;
+    --nav-height: 58px;
 }
 
 /* Dark Mode Tokens */
@@ -98,6 +98,7 @@
 html {
     font-size: 16px;
     scroll-behavior: smooth;
+    scroll-padding-top: calc(var(--nav-height) + 12px);
     -webkit-text-size-adjust: 100%;
 }
 
@@ -181,9 +182,6 @@ button {
 html, body, #root { min-width: 0; width: 100%; }
 img, video, svg { max-width: 100%; }
 button, input, textarea, select { font: inherit; }
-@media (max-width: 900px) {
-    html { scroll-padding-top: 76px; }
-}
 @media (max-width: 600px) {
     h1, h2, h3, p { overflow-wrap: break-word; }
     input, textarea, select { max-width: 100%; }

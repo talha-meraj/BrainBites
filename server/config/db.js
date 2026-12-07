@@ -6,10 +6,11 @@ import { Puzzle } from '../models/Puzzle.js';
 import Score from '../models/Score.js';
 import HeatwordAttempt from '../models/HeatwordAttempt.js';
 import { DailyChallenge } from '../models/DailyChallenge.js';
+import DailyCrosswordCompletion from '../models/DailyCrosswordCompletion.js';
 
 const connectDB = async (uri, options) => {
     await mongoose.connect(uri, options);
-    await Promise.all([User, Session, Puzzle, Feedback, Score, HeatwordAttempt, DailyChallenge].map((model) => model.init()));
+    await Promise.all([User, Session, Puzzle, Feedback, Score, HeatwordAttempt, DailyChallenge, DailyCrosswordCompletion].map((model) => model.init()));
     console.log('MongoDB connected successfully');
 };
 

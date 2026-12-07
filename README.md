@@ -6,9 +6,9 @@ BrainBites is a full-stack daily puzzle and brain-training web platform built wi
 
 ## Key Features
 
-- **Daily Heatword Challenge:** Server-graded 5-letter word deduction game with positional and alphabetical-temperature clues (`exact`, `present`, `present-hot`, `present-warm`, `hot`, `warm`, `cold`).
+- **Heatword:** Daily Heatword saves one server-graded puzzle per player and resets at local midnight. Infinite Heatword offers unlimited rounds in the browser without saving results.
 - **Puzzle Library & Archive:** Published puzzle catalog with search, category filtering, and interactive archive games.
-- **Scoring, Streaks & Leaderboards:** Verified daily Heatword wins earn ranked points and count toward UTC streaks. Archive games and Heatword practice rounds are available for practice.
+- **Scoring, Streaks & Leaderboards:** Verified Daily Heatword wins earn ranked points and count toward streaks.
 - **Authentication & RBAC:** HTTP-only cookie + JWT session authentication, password reset via email, opt-in daily reminders, and role-based access control (`Guest`, `Player`, `Creator`, `Administrator`).
 - **Creator Studio:** Draft, edit, preview, publish/unpublish puzzles, and review player feedback.
 - **Admin Moderation & Audit:** User search/suspension/role management, puzzle moderation holds, and score flagging with automatic leaderboard adjustments.
@@ -195,9 +195,9 @@ Response (`201 Created`):
 | `POST` | `/api/puzzles` | `Creator`, `Administrator` | Create a new puzzle draft |
 | `PATCH` | `/api/puzzles/:id` | `Creator` (owner), `Administrator` | Update puzzle details |
 | `PATCH` | `/api/puzzles/:id/status` | `Creator` (owner), `Administrator` | Toggle puzzle `Draft` / `Published` status |
-| `GET` | `/api/heatword/daily?round=0` | Public | Get daily Heatword metadata (without answer) |
-| `POST` | `/api/heatword/attempts` | Public | Start a practice attempt or resume the signed-in player's daily attempt |
-| `POST` | `/api/heatword/guess` | Public | Grade a guess against a server-recorded attempt |
+| `GET` | `/api/heatword/daily?timeZone=Asia/Riyadh` | Public | Get daily Heatword metadata for the local date, with the answer hidden |
+| `POST` | `/api/heatword/attempts` | Public | Start or resume a daily attempt. Takes `timeZone` and, for guests resuming a round, `attemptId`. |
+| `POST` | `/api/heatword/guess` | Public | Grade a guess against a daily attempt in the supplied `timeZone` |
 
 **Example — Grade Heatword Guess (`POST /api/heatword/guess`)**
 
