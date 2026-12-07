@@ -221,3 +221,102 @@ Signature: *Marwan Khalid Al-Hamdan* Date: 5-Dec-2026
 | Mohammed Alibrahim | 201934750 | *Mohammed Alibrahim* | 5-12-2026 |
 | Omar Ihab Atwah | 202272460 | *Omar Ihab Atwah* | 5-Dec-2026 |
 | Marwan Khalid Al-Hamdan | 202467720 | *Marwan Khalid Al-Hamdan* | 5-12-2026 |
+
+## Phase 6 – Deployment
+
+## Part A – Team Information
+
+| Field | Value |
+| :---- | :---- |
+| Team numbers | 23 |
+| Section | 02 |
+| Project title | BrainBites |
+| Milestone (Phase) | 6 |
+| Submission date | 7 December 2026 |
+
+## Part B – Individual Declarations
+
+*Each member completes one block and ticks one option. Repeat for every member.*
+
+**Member: Mohammed Alibrahim – 201934750 – Deployment Support & Verification**
+
+[ ] **Option 1 – I used AI tools in this milestone.**
+- Tools and models:
+- Purposes:
+- Parts of the deliverable affected:
+- Usage Log IDs (Part C):
+
+> I declare that the Usage Log and the attached evidence contain **all** of my AI use in this milestone, with complete and unedited conversations, and that I understand and can explain all AI-assisted content I contributed.
+
+[x] **Option 2 – I did not use any AI tools in this milestone.**
+
+> I declare that I did **not** use any generative AI tool in my contribution to this milestone. I understand that if this is found to be false, the case will be treated as **plagiarism** according to KFUPM regulations.
+
+Signature: *Mohammed Alibrahim* Date: 7-12-2026
+
+**Member: Talha Meraj – 202436920 – Vercel Deployment & Live Environment Verification**
+
+[x] **Option 1 – I used AI tools in this milestone.**
+- Tools and models: Antigravity IDE, Gemini 4 Hydrogen
+- Purposes: Live Deployment and Testing
+- Parts of the deliverable affected: Live Deployment, Vercel App
+- Usage Log IDs (Part C): C06
+
+> I declare that the Usage Log and the attached evidence contain **all** of my AI use in this milestone, with complete and unedited conversations, and that I understand and can explain all AI-assisted content I contributed.
+
+[] **Option 2 – I did not use any AI tools in this milestone.**
+
+> I declare that I did **not** use any generative AI tool in my contribution to this milestone. I understand that if this is found to be false, the case will be treated as **plagiarism** according to KFUPM regulations.
+
+Signature: *Talha Meraj* Date: 7-Dec-2026
+
+**Member: Omar Atwah – 202272460 – Deployment Testing & Verification**
+
+[ ] **Option 1 – I used AI tools in this milestone.**
+- Tools and models:
+- Purposes:
+- Usage Log IDs (Part C):
+
+> I declare that the Usage Log and the attached evidence contain **all** of my AI use in this milestone, with complete and unedited conversations, and that I understand and can explain all AI-assisted content I contributed.
+
+[x] **Option 2 – I did not use any AI tools in this milestone.**
+
+> I declare that I did **not** use any generative AI tool in my contribution to this milestone. I understand that if this is found to be false, the case will be treated as **plagiarism** according to KFUPM regulations.
+
+Signature: *Omar Ihab Atwah* Date: 7-Dec-2026
+
+**Member: Marwan Al-Hamdan – 202467720 – UI Polish, DB Management & Vercel Platform Integration**
+
+[x] **Option 1 – I used AI tools in this milestone.**
+- Tools and models: ChatGPT (Codex; GPT 6.2 Sol)
+- Purposes: UI changes, DB management, and Vercel platform integration.
+- Parts of the deliverable affected: `README.md`, `technical_documentation.md`, `app.js`, `db.js`, `DailyCrosswordCompletion.js`, `dailyCompletions.js`, `dashboard.js`, `heatword.js`, `scores.js`, `heatwordDate.js`, `rankedStats.js`, `App.jsx`, `api.js`, `CompletedPuzzleComponent.jsx`, `CompletedPuzzleComponent.module.css`, `PuzzleVictory.jsx`, `Navbar.jsx`, `Navbar.module.css`, `ArchiveGame.jsx`, `Heatword.jsx`, `Home.jsx`, `Home.module.css`, `MiniCrossword.jsx`, `WorkspaceDemo.jsx`, `WorkspacePanels.jsx`, `crosswords.js`, `index.css`, `useDailyCompletions.js`, `launch.test.js`, `vite.config.js`
+- Usage Log IDs (Part C): C05
+
+> I declare that the Usage Log and the attached evidence contain **all** of my AI use in this milestone, with complete and unedited conversations, and that I understand and can explain all AI-assisted content I contributed.
+
+[ ] **Option 2 – I did not use any AI tools in this milestone.**
+
+> I declare that I did **not** use any generative AI tool in my contribution to this milestone. I understand that if this is found to be false, the case will be treated as **plagiarism** according to KFUPM regulations.
+
+Signature: *Marwan Khalid Al-Hamdan* Date: 7-Dec-2026
+
+## Part C – AI Usage Log
+
+*One row per conversation (`C01`, `C02`, ...) or AI-generated artifact (`A01`, `A02`, ...).*
+
+| ID | Member | Tool (model) | Date(s) | Purpose | Part of deliverable affected | What you changed and how you verified it | Evidence file |
+|----|--------|--------------|---------|---------|------------------------------|------------------------------------------|---------------|
+| C05 | Marwan Khalid Al-Hamdan | ChatGPT (Codex; GPT 6.2 Sol) | 5th December 2026 | Auditing, front/back-end integration, UI updates, DB management, and Vercel platform integration | `README.md`, `technical_documentation.md`, `app.js`, `db.js`, `DailyCrosswordCompletion.js`, `dailyCompletions.js`, `dashboard.js`, `heatword.js`, `scores.js`, `heatwordDate.js`, `rankedStats.js`, `App.jsx`, `api.js`, `CompletedPuzzleComponent.jsx`, `CompletedPuzzleComponent.module.css`, `PuzzleVictory.jsx`, `Navbar.jsx`, `Navbar.module.css`, `ArchiveGame.jsx`, `Heatword.jsx`, `Home.jsx`, `Home.module.css`, `MiniCrossword.jsx`, `WorkspaceDemo.jsx`, `WorkspacePanels.jsx`, `crosswords.js`, `index.css`, `useDailyCompletions.js`, `launch.test.js`, `vite.config.js` | Validated all files, modified UI and front-end, integrated with Vercel, and managed admin and creator views. Validated by user testing and scripts. | `C05.md` |
+| C06 | Talha Meraj | Antigravity IDE (Gemini 4 Hydrogen) | 7th December 2026 | Live Deployment & Testing | Live Deployment, Vercel App | AI Guided me on how to host the website live, following its steps i completed the hosting and then tested the website manually | `C06.md` |
+
+## Part D – Team Statement
+
+> We confirm that this declaration is complete and accurate. We take full responsibility for our submission, including AI-assisted parts, and understand that AI errors are not an excuse. We understand that a missing declaration results in a grade of zero, and that a false or incomplete declaration is an academic integrity violation.
+
+| Member name | KFUPM ID | Signature | Date |
+|-------------|----------|-----------|------|
+| Talha Meraj | 202436920 | *Talha Meraj* | 7-12-2026 |
+| Mohammed Alibrahim | 201934750 | *Mohammed Alibrahim* | 7-12-2026 |
+| Omar Ihab Atwah | 202272460 | *Omar Ihab Atwah* | 7-12-2026 |
+| Marwan Khalid Al-Hamdan | 202467720 | *Marwan Khalid Al-Hamdan* | 7-12-2026 |

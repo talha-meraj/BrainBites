@@ -1,4 +1,6 @@
 # BrainBites
+- **Live Application:** https://brainbitesgames.vercel.app/
+- **Video Demo:** https://youtu.be/q09zYPkPZJM?si=S9CJoMOfE1QNAUoX
 
 BrainBites is a full-stack daily puzzle and brain-training web platform built with React, Vite, Express, and MongoDB. It features an interactive daily word challenge (**Heatword**), a playable puzzle archive (**Daily Brain Teaser**, **Logic Puzzles**, **Memory Match**, and **Word Scramble**), live category leaderboards, streak tracking, and role-based workspaces for **Players**, **Creators**, and **Administrators**.
 
