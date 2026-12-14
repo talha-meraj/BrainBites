@@ -257,13 +257,15 @@ export default function App() {
                         setScreen={setScreen}
                         playerId={user?.id}
                         timeZone={dailyCompletions.timeZone}
+                        playerName={user?.username}
+                        puzzleDate={dailyCompletions.heatwordDate}
                         completion={dailyCompletions.heatword}
                         guestAttemptId={dailyCompletions.guestAttemptId}
                         onAttempt={dailyCompletions.recordHeatword}
                     />
                 )}
 
-                {currentScreen === 'heatword-infinite' && <Heatword key="infinite" setScreen={setScreen} infinite />}
+                {currentScreen === 'heatword-infinite' && <Heatword key="infinite" setScreen={setScreen} playerName={user?.username} infinite />}
 
                 {allowedWorkspace.includes(currentScreen) && (
                     <WorkspaceDemo
@@ -273,6 +275,7 @@ export default function App() {
                         refreshSession={refreshSession}
                         user={user}
                         timeZone={dailyCompletions.timeZone}
+                        heatwordFinished={Boolean(dailyCompletions.heatword)}
                     />
                 )}
             </main>

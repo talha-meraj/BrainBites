@@ -15,6 +15,20 @@ const formatTime = (secs) => {
     return `${m}:${s}`;
 };
 
+function HeatwordPreview() {
+    return <div className={styles.heroHeatPreview} aria-label="Heatword color preview">
+        {[
+            ['S', 'near-five'],
+            ['R', 'exact'],
+            ['E', 'near-one'],
+            ['A', 'present'],
+            ['M', 'far']
+        ].map(([letter, heat]) => (
+            <span key={letter} className={styles[`heat-${heat}`]}>{letter}</span>
+        ))}
+    </div>;
+}
+
 /**
  * BrainBites Home Page and puzzle discovery
  * -----------------------------------------------
@@ -67,7 +81,8 @@ export default function Home({ setScreen, onPlayArchived, dailyCompletions }) {
             <section className={styles.dailyFeature}>
                 {/* Left Column: Today's Featured Challenge */}
                 {dailyCompletions.heatword ? (
-                    <CompletedPuzzleComponent title="Daily Heatword" result={dailyCompletions.heatword} heading="h1">
+                    <CompletedPuzzleComponent title="Daily Heatword" result={dailyCompletions.heatword} heading="h1" className={styles.completedChallenge}>
+                        <HeatwordPreview />
                         <div className={styles.buttonRow}>
                             <button type="button" className={styles.quietLink} onClick={() => go('heatword')}>
                                 View result <ArrowRight size={15} />
@@ -111,29 +126,13 @@ export default function Home({ setScreen, onPlayArchived, dailyCompletions }) {
                             Read the color heat to find today's word.
                         </p>
 
-                        {/* Interactive Heatword Color Heat Preview Strip */}
-                        <div className={styles.heroHeatPreview} aria-label="Heatword color preview">
-                            {[
-                                ['S', 'near-five'],
-                                ['R', 'exact'],
-                                ['E', 'near-one'],
-                                ['A', 'present'],
-                                ['M', 'far']
-                            ].map(([letter, heat]) => (
-                                <span key={letter} className={styles[`heat-${heat}`]}>
-                                    {letter}
-                                </span>
-                            ))}
-                        </div>
+                        <HeatwordPreview />
 
                         {/* Action Buttons Row */}
                         <div className={styles.buttonRow}>
                             <Button onClick={() => go('heatword')}>
                                 Play Daily Heatword <ArrowRight size={17} />
                             </Button>
-                            <button type="button" className={styles.quietLink} onClick={() => go('heatword-infinite')}>
-                                Play Infinite Heatword <ArrowRight size={15} />
-                            </button>
                             <button
                                 type="button"
                                 className={styles.quietLink}

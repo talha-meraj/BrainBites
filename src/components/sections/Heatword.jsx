@@ -1,10 +1,11 @@
 import { requestJson } from '../../api';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, HelpCircle, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Copy, HelpCircle, RotateCcw } from 'lucide-react';
 import Modal from '../common/Modal';
 import PuzzleVictory, { usePuzzleVictory } from '../common/PuzzleVictory';
 import CompletedPuzzleComponent from '../common/CompletedPuzzleComponent';
 import { alphabetDistance, gradeGuess, heatwordMaxGuesses } from '../../data/heatword';
+import createHeatwordShareImage from '../../data/heatwordShareImage';
 import styles from './Heatword.module.css';
 
 const KEY_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
@@ -29,7 +30,72 @@ function infiniteAttempt(previousSolution) {
   };
 }
 
-export default function Heatword({ setScreen, playerId, infinite = false, timeZone, completion, guestAttemptId, onAttempt }) {
+function HeatwordShare({ result }) {
+  const [status, setStatus] = useState('');
+  const [copying, setCopying] = useState(false);
+  const [download, setDownload] = useState(null);
+  const copyInProgress = useRef(false);
+  const downloadLink = useRef(null);
+  const hasLetters = result.guesses.every(({ word }) => word?.length === 5);
+
+  useEffect(() => {
+    if (!download) return;
+    const url = URL.createObjectURL(download.blob);
+    downloadLink.current.href = url;
+    return () => URL.revokeObjectURL(url);
+  }, [download]);
+
+  const copyResult = async (event, showLetters) => {
+    if (copyInProgress.current) return;
+    copyInProgress.current = true;
+    setCopying(true);
+    setDownload(null);
+    setStatus('Preparing image…');
+    try {
+      const png = createHeatwordShareImage({ ...result, showLetters, theme: getComputedStyle(event.currentTarget) });
+      let feedback;
+      if (!window.isSecureContext) {
+        feedback = 'Copying images requires HTTPS or localhost. You can download the PNG.';
+      } else if (!navigator.clipboard?.write || typeof ClipboardItem !== 'function' || ClipboardItem.supports?.('image/png') === false) {
+        feedback = 'This browser does not support copying PNG images. You can download the PNG.';
+      } else {
+        try {
+          // Request clipboard access during the click, while PNG encoding is pending.
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+          setStatus('Image copied to clipboard.');
+          return;
+        } catch (error) {
+          feedback = ['NotAllowedError', 'SecurityError'].includes(error?.name)
+            ? 'Clipboard access was blocked. Keep this tab active and check its clipboard permissions, or download the PNG.'
+            : 'Could not copy the image. Try again or download the PNG.';
+        }
+      }
+      setDownload({ blob: await png, filename: showLetters ? 'heatword-solution.png' : 'heatword-hidden.png' });
+      setStatus(feedback);
+    } catch {
+      setStatus('Could not create the result image. Try sharing again.');
+    } finally {
+      copyInProgress.current = false;
+      setCopying(false);
+    }
+  };
+
+  return <div className={styles.share}>
+    <div className={styles.shareButtons}>
+      <button type="button" className={styles.textButton} disabled={!hasLetters} aria-disabled={copying || undefined}
+        title={hasLetters ? undefined : 'Letters are unavailable for this saved result'} onClick={(event) => copyResult(event, true)}>
+        <Copy size={15} aria-hidden="true" /> Share Solution
+      </button>
+      <button type="button" className={styles.textButton} aria-disabled={copying || undefined} onClick={(event) => copyResult(event, false)}>
+        <Copy size={15} aria-hidden="true" /> Share Hidden
+      </button>
+    </div>
+    <span className={styles.shareStatus} role="status">{status}</span>
+    {download && <a ref={downloadLink} className={styles.textButton} download={download.filename}>Download PNG</a>}
+  </div>;
+}
+
+export default function Heatword({ setScreen, playerId, playerName, infinite = false, timeZone, puzzleDate, completion, guestAttemptId, onAttempt }) {
   const [attempt, setAttempt] = useState(() => infinite ? infiniteAttempt() : null);
   const [reload, setReload] = useState(0);
   const dailyAttemptId = useRef(guestAttemptId);
@@ -43,6 +109,7 @@ export default function Heatword({ setScreen, playerId, infinite = false, timeZo
   const [message, setMessage] = useState('');
   const [scoreNotice, setScoreNotice] = useState('');
   const [showHelp, setShowHelp] = useState(false);
+  const [lossSummary, setLossSummary] = useState(null);
   const [hoverLetter, setHoverLetter] = useState(null);
   const [pinnedLetter, setPinnedLetter] = useState(null);
   const [scrollbarVisible, setScrollbarVisible] = useState(false);
@@ -96,7 +163,16 @@ export default function Heatword({ setScreen, playerId, infinite = false, timeZo
     const distance = alphabetDistance(letter, activeLetter);
     return distance === 0 ? styles.alphabetSelected : distance === 1 ? styles.alphabetHot : distance <= 5 ? styles.alphabetWarm : '';
   };
+  const selectAlphabetLetter = (event, letter) => {
+    const moved = touchStart.current?.moved;
+    touchStart.current = null;
+    if (moved) return;
+    setPinnedLetter((previous) => previous === letter ? null : letter);
+    if (event.detail === 0) revealScrollbar();
+    else event.currentTarget.blur();
+  };
   const { victory, celebrate, resetVictory, closeVictory, elapsedSeconds } = usePuzzleVictory('heatword', playerId, { persist: !infinite });
+  const summary = victory ?? lossSummary;
 
   useEffect(() => {
     if (infinite || guestResultOnly) return;
@@ -129,6 +205,13 @@ export default function Heatword({ setScreen, playerId, infinite = false, timeZo
     return () => controller.abort();
   }, [attempt, retryScore, timeZone]);
 
+  const showRoundSummary = (result) => {
+    if (!result.finished) return;
+    setShowHelp(false);
+    if (result.won) celebrate(result.guesses.length, result.timeSeconds);
+    else setLossSummary({ phrase: 'Complete', won: false, answer: result.answer, timeSeconds: result.timeSeconds });
+  };
+
   const submit = async () => {
     if (!attempt || finished || submitting) return;
     if (guess.length !== 5) {
@@ -140,10 +223,18 @@ export default function Heatword({ setScreen, playerId, infinite = false, timeZo
       const wonRound = guess === attempt.solution;
       const nextGuesses = [...guesses, { word: guess, colors: gradeGuess(guess, attempt.solution) }];
       const finishedRound = wonRound || nextGuesses.length === maxGuesses;
-      setAttempt({ ...attempt, guesses: nextGuesses, won: wonRound, finished: finishedRound, answer: finishedRound ? attempt.solution : null });
+      const result = {
+        ...attempt,
+        guesses: nextGuesses,
+        won: wonRound,
+        finished: finishedRound,
+        answer: finishedRound ? attempt.solution : null,
+        timeSeconds: finishedRound ? elapsedSeconds() : null
+      };
+      setAttempt(result);
       setGuess('');
       setMessage('');
-      if (wonRound) celebrate(nextGuesses.length, elapsedSeconds());
+      showRoundSummary(result);
       return;
     }
 
@@ -156,10 +247,7 @@ export default function Heatword({ setScreen, playerId, infinite = false, timeZo
       setAttempt(data);
       setGuess('');
       setMessage('');
-      if (data.won && data.guesses.at(-1)?.word === guess) {
-        setShowHelp(false);
-        celebrate(data.guesses.length, data.timeSeconds);
-      }
+      if (data.guesses.at(-1)?.word === guess) showRoundSummary(data);
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -180,15 +268,20 @@ export default function Heatword({ setScreen, playerId, infinite = false, timeZo
     setAttempt((previous) => infiniteAttempt(previous.solution));
     setGuess('');
     setMessage('');
+    setLossSummary(null);
     resetVictory();
   };
 
   useEffect(() => {
     const handler = (event) => {
-      if (victory || showHelp || event.altKey || event.ctrlKey || event.metaKey || ['INPUT', 'TEXTAREA'].includes(event.target?.tagName)) return;
+      if (finished || summary || showHelp || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
+          event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
       if (/^[a-z]$/i.test(event.key)) { event.preventDefault(); input(event.key.toUpperCase()); }
       else if (event.key === 'Backspace') { event.preventDefault(); erase(); }
-      else if (event.key === 'Enter' && !event.target?.closest?.('button, a')) { event.preventDefault(); submit(); }
+      else if (event.key === 'Enter' && !event.target?.closest?.('button, a')) {
+        event.preventDefault();
+        if (!event.repeat) submit();
+      }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
@@ -204,11 +297,16 @@ export default function Heatword({ setScreen, playerId, infinite = false, timeZo
   const rows = [...guesses.map((entry) => [...entry.word].map((letter, i) => ({ letter, color: entry.colors[i] })))];
   if (!finished && rows.length < maxGuesses) rows.push(Array.from({ length: 5 }, (_, i) => ({ letter: guess[i] || '', color: 'empty' })));
   while (rows.length < maxGuesses) rows.push(Array.from({ length: 5 }, () => ({ letter: '', color: 'empty' })));
+  const puzzleLabel = infinite ? title : `Daily · ${attempt?.date ?? puzzleDate}`;
+  const shareResult = { guesses, maxGuesses, won, timeSeconds: attempt?.timeSeconds, puzzleLabel, playerName };
 
   if (guestResultOnly && !attempt) {
     return <section className={styles.standardPage}>
       <CompletedPuzzleComponent title={title} result={completion} heading="h1">
         <div className={styles.actions}>
+          {completion.guessColors?.length > 0 && <HeatwordShare result={{
+            ...shareResult, ...completion, guesses: completion.guessColors.map(colors => ({ colors }))
+          }} />}
           <button type="button" className={styles.primaryButton} onClick={() => setScreen('heatword-infinite')}>Play Infinite Heatword</button>
           <button type="button" className={styles.textButton} onClick={() => setScreen('home')}><ArrowLeft size={16} /> Back to home</button>
         </div>
@@ -220,9 +318,9 @@ export default function Heatword({ setScreen, playerId, infinite = false, timeZo
     <header className={styles.sectionTitle}>
       <div><span className={styles.eyebrow}>WORD GAME</span><h1>{title}</h1><p>{infinite ? 'Play as many rounds as you like. Results stay in this round.' : `${maxGuesses} guesses. A new puzzle at local midnight.`}</p></div>
       <div className={styles.headerActions}>
-        <button type="button" className={styles.textButton} onClick={() => setScreen(infinite ? 'heatword' : 'heatword-infinite')}>
+        {(infinite || finished) && <button type="button" className={styles.textButton} onClick={() => setScreen(infinite ? 'heatword' : 'heatword-infinite')}>
           {infinite ? 'Daily Heatword' : 'Infinite Heatword'}
-        </button>
+        </button>}
         <button type="button" className={styles.textButton} onClick={() => setShowHelp(true)}><HelpCircle size={16} /> How to play</button>
         <button type="button" className={styles.textButton} onClick={() => setScreen('home')}><ArrowLeft size={16} /> Back to home</button>
       </div>
@@ -234,7 +332,7 @@ export default function Heatword({ setScreen, playerId, infinite = false, timeZo
           <div className={styles.alphabetArea} onPointerMove={(event) => { if (event.pointerType === 'mouse') revealScrollbar(); }} onPointerLeave={() => setHoverLetter(null)}>
             <div ref={alphabetScrollRef} className={styles.alphabetScroll} tabIndex={0} aria-label="Scroll horizontally to see all alphabet letters" onScroll={() => { updateScrollMetrics(); revealScrollbar(); }} onFocus={revealScrollbar} onTouchStart={revealScrollbar}>
               <div className={styles.alphabetGrid}>
-                {[...ALPHABET].map((letter) => <button type="button" className={`${styles.alphabetLetter} ${alphabetColor(letter)}`} key={letter} aria-pressed={pinnedLetter === letter} aria-label={`${letter}: preview neighboring letters`} onPointerEnter={(event) => { if (event.pointerType === 'mouse') { setHoverLetter(letter); revealScrollbar(); } }} onPointerLeave={(event) => { if (event.pointerType === 'mouse') setHoverLetter(null); }} onTouchStart={(event) => { touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }} onTouchMove={(event) => { if (touchStart.current && (Math.abs(event.touches[0].clientX - touchStart.current.x) > 8 || Math.abs(event.touches[0].clientY - touchStart.current.y) > 8)) touchStart.current.moved = true; }} onClick={(event) => { if (touchStart.current?.moved) { touchStart.current = null; return; } touchStart.current = null; setPinnedLetter((previous) => previous === letter ? null : letter); if (event.detail === 0) revealScrollbar(); }}>{letter}</button>)}
+                {[...ALPHABET].map((letter) => <button type="button" className={`${styles.alphabetLetter} ${alphabetColor(letter)}`} key={letter} aria-pressed={pinnedLetter === letter} aria-label={`${letter}: preview neighboring letters`} onPointerEnter={(event) => { if (event.pointerType === 'mouse') { setHoverLetter(letter); revealScrollbar(); } }} onPointerLeave={(event) => { if (event.pointerType === 'mouse') setHoverLetter(null); }} onTouchStart={(event) => { touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }} onTouchMove={(event) => { if (touchStart.current && (Math.abs(event.touches[0].clientX - touchStart.current.x) > 8 || Math.abs(event.touches[0].clientY - touchStart.current.y) > 8)) touchStart.current.moved = true; }} onClick={(event) => selectAlphabetLetter(event, letter)}>{letter}</button>)}
               </div>
             </div>
             <div className={`${styles.alphabetTrack} ${scrollbarVisible ? styles.alphabetTrackVisible : ''}`} role="scrollbar" aria-label="Alphabet horizontal scrollbar" aria-orientation="horizontal" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(scrollMetrics.content > scrollMetrics.width ? scrollMetrics.left / (scrollMetrics.content - scrollMetrics.width) * 100 : 0)} tabIndex={0} onFocus={revealScrollbar} onKeyDown={(event) => { const node = alphabetScrollRef.current; if (!node) return; if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); node.scrollLeft += event.key === 'ArrowRight' ? 40 : -40; revealScrollbar(); } }} onPointerDown={startScrollbarDrag} onPointerMove={(event) => { if (draggingScrollbar.current) moveScrollbarTo(event); }} onPointerUp={stopScrollbarDrag} onPointerCancel={stopScrollbarDrag}>
@@ -249,7 +347,11 @@ export default function Heatword({ setScreen, playerId, infinite = false, timeZo
           </div>)}
         </div>
         <div className={styles.status} role="status">{finished ? won ? `Solved in ${guesses.length} ${guesses.length === 1 ? 'guess' : 'guesses'}!` : `Out of guesses. The word was ${revealedAnswer}.` : message || (attempt ? `Guess ${guesses.length + 1} of ${maxGuesses}` : 'Loading puzzle…')}{scoreNotice ? ` — ${scoreNotice}` : ''}{scoreError ? ' — Score could not be saved.' : ''}</div>
-        <div className={styles.keyboard} aria-label="On-screen keyboard">
+        {finished && <div className={styles.resultActions}><HeatwordShare result={shareResult} /></div>}
+        <div className={styles.keyboard} aria-label="On-screen keyboard" onClick={(event) => {
+          // Pointer users can resume typing without Enter activating the last clicked key.
+          if (event.detail > 0) event.target.closest('button')?.blur();
+        }}>
           {KEY_ROWS.map((row) => <div className={styles.keyboardRow} key={row}>
             {[...row].map((letter) => <button key={letter} disabled={!attempt || finished || submitting} type="button" onClick={() => input(letter)} className={`${styles.key} ${keyboardColors[letter] ? styles[keyboardColors[letter]] : ''}`}>{letter}</button>)}
           </div>)}
@@ -279,6 +381,8 @@ export default function Heatword({ setScreen, playerId, infinite = false, timeZo
         <p className={styles.tip}>Example: If the answer letter at this position is A, B is hot and F is warm. The diagonal's yellow half independently indicates that the guessed letter also appears elsewhere in the word.</p>
       </div>
     </Modal>
-    <PuzzleVictory puzzle={title} victory={victory} onClose={closeVictory} />
+    <PuzzleVictory puzzle={title} victory={summary} onClose={() => { closeVictory(); setLossSummary(null); }}>
+      {finished && <HeatwordShare result={shareResult} />}
+    </PuzzleVictory>
   </section>;
 }

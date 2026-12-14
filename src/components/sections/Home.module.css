@@ -19,13 +19,18 @@
     background: var(--panel);
     padding: 40px 44px 30px;
     border-right: 1px solid var(--ink);
+}
+
+.dailyChallenge,
+.completedChallenge {
     position: relative;
     overflow: hidden;
     isolation: isolate;
 }
 
 /* Decorative Yellow Accent Ring in Background */
-.dailyChallenge::before {
+.dailyChallenge::before,
+.completedChallenge::before {
     content: "";
     width: 285px;
     height: 285px;
@@ -151,6 +156,11 @@
     font-weight: 900;
     border: 1px solid var(--ink);
     color: #ffffff;
+}
+
+.completedChallenge .heroHeatPreview,
+.completedChallenge .buttonRow {
+    margin-bottom: 0;
 }
 
 /* Heat State Tokens */

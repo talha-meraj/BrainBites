@@ -113,10 +113,14 @@ export default function useDailyCompletions(playerId) {
 
     const recordHeatword = useCallback((attempt) => {
         if (attempt.date !== heatwordDate || Boolean(playerId) !== attempt.ranked) return;
-        const completion = attempt.won ? { timeSeconds: attempt.timeSeconds, guessesUsed: attempt.guesses.length } : undefined;
         update(heatwordKey, storedHeatword, previous => {
             const attemptId = playerId ? undefined : attempt.id;
-            const result = previous.heatword ?? completion;
+            const result = attempt.finished && !previous.heatword?.guessColors ? {
+                timeSeconds: attempt.timeSeconds,
+                guessesUsed: attempt.guesses.length,
+                won: attempt.won,
+                guessColors: attempt.guesses.map(({ colors }) => colors)
+            } : previous.heatword;
             if (previous.heatwordAttemptId === attemptId && previous.heatword === result) return previous;
             return { ...previous, heatword: result, heatwordAttemptId: attemptId };
         });

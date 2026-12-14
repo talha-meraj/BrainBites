@@ -1,5 +1,6 @@
 import express from 'express';
 import { crosswords, dailyCrosswordId } from '../../src/data/crosswords.js';
+import { gradeGuess } from '../../src/data/heatword.js';
 import { authenticate } from '../middleware/authMiddleware.js';
 import rateLimit from '../middleware/rateLimit.js';
 import DailyCrosswordCompletion from '../models/DailyCrosswordCompletion.js';
@@ -18,7 +19,7 @@ router.get('/', async (req, res) => {
     const localDate = heatwordDate(req.query.timeZone, now);
     if (!localDate) return res.status(400).json({ error: 'Invalid time zone.' });
     const [heatword, crossword] = await Promise.all([
-        HeatwordAttempt.findOne({ rankedKey: `${req.user.id}:${localDate}`, won: true, finishedAt: { $exists: true } }).lean(),
+        HeatwordAttempt.findOne({ rankedKey: `${req.user.id}:${localDate}`, finishedAt: { $exists: true } }).lean(),
         DailyCrosswordCompletion.findById(`${req.user.id}:${date}`).lean()
     ]);
 
@@ -27,7 +28,9 @@ router.get('/', async (req, res) => {
         heatwordDate: localDate,
         heatword: heatword ? {
             timeSeconds: Math.max(1, Math.round((heatword.finishedAt - heatword.startedAt) / 1000)),
-            guessesUsed: heatword.guesses.length
+            guessesUsed: heatword.guesses.length,
+            won: heatword.won,
+            guessColors: heatword.guesses.map(word => gradeGuess(word, heatword.answer))
         } : null,
         crossword: crossword ? { timeSeconds: crossword.timeSeconds } : null
     });

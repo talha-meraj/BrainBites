@@ -20,9 +20,9 @@ const quickActions = {
     'player-dashboard': [['Play Daily Heatword', 'heatword'], ['Play Infinite Heatword', 'heatword-infinite'], ['View leaderboard', 'leaderboard']]
 };
 
-export default function WorkspaceDemo({ screen, setScreen, refreshSession, user, timeZone }) {
+export default function WorkspaceDemo({ screen, setScreen, refreshSession, user, timeZone, heatwordFinished }) {
     const [eyebrow, heading] = labels[screen];
-    const actions = quickActions[screen];
+    const actions = quickActions[screen]?.filter(([, target]) => target !== 'heatword-infinite' || heatwordFinished);
     return (
         <section className={styles.standardPage}>
             <header className={styles.sectionTitle}>

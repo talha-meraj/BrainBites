@@ -77,9 +77,12 @@
     min-height: 44px;
     padding: 0;
     color: inherit;
-    font-family: var(--display);
+    font-family: var(--font-brand);
     font-size: 1.125rem;
-    letter-spacing: -0.045em;
+}
+
+.logo b {
+    font-weight: 700;
 }
 
 .drawerBackdrop {

@@ -134,8 +134,27 @@ test('launch API flows against a fresh local MongoDB database', async () => {
         assert.ok(win.timeSeconds >= 1);
         assert.equal(win.date, today);
         const { data: dailyAfter } = await call('/daily-completions', { cookie: player });
-        assert.deepEqual(dailyAfter, { date: today, heatwordDate: today, heatword: { timeSeconds: win.timeSeconds, guessesUsed: 2 }, crossword: { timeSeconds: 32 } });
+        assert.deepEqual(dailyAfter, {
+            date: today, heatwordDate: today,
+            heatword: { timeSeconds: win.timeSeconds, guessesUsed: 2, won: true, guessColors: win.guesses.map(({ colors }) => colors) },
+            crossword: { timeSeconds: 32 }
+        });
         assert.deepEqual((await call('/daily-completions', { cookie: creator })).data, dailyBefore);
+
+        const { data: creatorAttempt } = await call('/heatword/attempts', { method: 'POST', cookie: creator, body: {} });
+        const creatorGuess = (guess, expectedGuesses) => call('/heatword/guess', { method: 'POST', cookie: creator,
+            body: { attemptId: creatorAttempt.id, guess, expectedGuesses } });
+        await creatorGuess('AAAAA', 0);
+        await creatorGuess('BBBBB', 1);
+        assert.equal((await call('/daily-completions', { cookie: creator })).data.heatword, null);
+        const { data: loss } = await creatorGuess('CCCCC', 2);
+        assert.equal(loss.finished, true);
+        assert.equal(loss.won, false);
+        const { data: creatorResults } = await call('/daily-completions', { cookie: creator });
+        assert.deepEqual(creatorResults.heatword, {
+            timeSeconds: loss.timeSeconds, guessesUsed: 3, won: false,
+            guessColors: loss.guesses.map(({ colors }) => colors)
+        });
 
         const now = new Date();
         const timeZone = ['Pacific/Kiritimati', 'Pacific/Pago_Pago'].find(zone => heatwordDate(zone, now) !== today);
