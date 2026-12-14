@@ -57,7 +57,7 @@ export default async function createHeatwordShareImage({ guesses, maxGuesses, wo
     const gridLeft = (WIDTH - (5 * TILE + 4 * GAP)) / 2;
     context.textAlign = 'center';
     context.font = tileFont;
-    context.lineWidth = 1.2;
+    context.lineWidth = 3;
 
     guesses.forEach(({ word, colors: rowColors }, row) => {
         rowColors.forEach((color, column) => {

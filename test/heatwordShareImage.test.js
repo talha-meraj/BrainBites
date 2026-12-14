@@ -66,7 +66,7 @@ test('Heatword share images preserve split colors, theme, and tile borders while
     assert.deepEqual(letters, []);
     assert.equal(fills[0], '#f5f4f0');
     assert.deepEqual(fills.slice(3, 8), ['#7652a8', '#f2a91d', '#7652a8', '#e95d3f', '#f2a91d']);
-    assert.deepEqual(borders, [3, ...Array(10).fill(1.2)]);
+    assert.deepEqual(borders, [3, ...Array(10).fill(3)]);
 
     fills.length = 0;
     await createHeatwordShareImage(shareResult(true, true));
