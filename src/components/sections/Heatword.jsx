@@ -358,7 +358,6 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
           <div className={styles.keyboardRow}><button className={styles.wideKey} onClick={submit} disabled={!attempt || finished || submitting}>ENTER</button><button className={styles.wideKey} onClick={erase} disabled={!attempt || finished || submitting}>DELETE</button></div>
         </div>
         <div className={styles.actions}>
-          {!finished && <button className={styles.primaryButton} onClick={submit} disabled={!attempt || submitting}>Submit guess →</button>}
           {infinite && <button className={finished ? styles.primaryButton : styles.textButton} onClick={nextInfinitePuzzle}><RotateCcw size={15} /> {finished ? 'Next puzzle' : 'New puzzle'}</button>}
           {scoreError && <button className={styles.textButton} onClick={() => { setScoreError(false); setRetryScore((previous) => previous + 1); }}>Retry saving score</button>}
           {!infinite && !attempt && message && <button className={styles.textButton} onClick={() => { setMessage(''); setReload((previous) => previous + 1); }}><RotateCcw size={15} /> Reload puzzle</button>}

@@ -175,6 +175,10 @@
    margin-top: 18px
 }
 
+.actions:empty {
+   display: none;
+}
+
 .resultActions {
    margin-bottom: 12px;
 }
