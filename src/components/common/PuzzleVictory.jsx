@@ -59,7 +59,7 @@ function formatTime(seconds) {
     return `${minutes}:${remaining}`;
 }
 
-export default function PuzzleVictory({ puzzle, victory, onClose, children }) {
+export default function PuzzleVictory({ puzzle, victory, answer, onClose, children }) {
     const dialog = useRef(null);
     const titleId = useId();
     const isOpen = Boolean(victory);
@@ -73,15 +73,16 @@ export default function PuzzleVictory({ puzzle, victory, onClose, children }) {
 
     if (!victory) return null;
 
-    const { phrase, timeSeconds, game, wins, guesses, won, answer } = victory;
+    const { phrase, timeSeconds, game, wins, guesses, won } = victory;
     return <dialog ref={dialog} className={styles.dialog} aria-labelledby={titleId}
         onCancel={(event) => { event.preventDefault(); onClose(); }}>
         <div className={styles.header}>
             <h2 id={titleId}>{phrase}</h2>
-            <p>{won === false ? `Out of guesses. The word was ${answer}.` : `You solved ${puzzle}${guesses ? ` in ${guesses} ${guesses === 1 ? 'guess' : 'guesses'}` : ''}.`}</p>
+            <p>{answer ? `The word was ${answer}` : `You solved ${puzzle}.`}</p>
         </div>
         <dl className={styles.stats}>
             <div><dt>{won === false ? 'Time played' : 'Solve time'}</dt><dd>{formatTime(timeSeconds)}</dd></div>
+            {guesses != null && <div><dt>Guesses used</dt><dd>{guesses}</dd></div>}
             {wins != null && <div><dt>{game === 'heatword' ? 'Heatword wins' : 'Crossword wins'}</dt><dd>{wins}</dd></div>}
         </dl>
         <div className={styles.actions}>

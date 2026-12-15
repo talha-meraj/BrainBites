@@ -71,6 +71,7 @@
     /* Layout Constraints */
     --page-width: 1440px;
     --nav-height: 58px;
+    --popup-fade-animation: popup-fade-in 180ms ease-out both;
 }
 
 /* Dark Mode Tokens */
@@ -198,4 +199,17 @@ button, input, textarea, select { font: inherit; }
 }
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .popup-fade-in,
+    dialog[open],
+    dialog[open]::backdrop {
+        animation: var(--popup-fade-animation);
+    }
+}
+
+@keyframes popup-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
 }

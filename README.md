@@ -8,7 +8,7 @@ BrainBites is a full-stack daily puzzle and brain-training web platform built wi
 
 ## Key Features
 
-- **Heatword:** Daily Heatword saves one server-graded puzzle per player and resets at local midnight. Infinite Heatword offers unlimited rounds in the browser without saving results.
+- **Heatword:** Daily Heatword resets at local midnight. The server hashes each date with the BrainBites site salt and a private server key, then saves the selected word when the first round starts. A word already scheduled for the date takes precedence. Infinite Heatword offers unlimited rounds in the browser without saving results.
 - **Puzzle Library & Archive:** Published puzzle catalog with search, category filtering, and interactive archive games.
 - **Scoring, Streaks & Leaderboards:** Verified Daily Heatword wins earn ranked points and count toward streaks.
 - **Authentication & RBAC:** HTTP-only cookie + JWT session authentication, password reset via email, opt-in daily reminders, and role-based access control (`Guest`, `Player`, `Creator`, `Administrator`).

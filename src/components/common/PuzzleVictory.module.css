@@ -10,14 +10,9 @@
     overscroll-behavior: contain;
 }
 
-.dialog[open] {
-    animation: arrive .26s cubic-bezier(.2, .7, .3, 1) both;
-}
-
 .dialog::backdrop {
     background: rgb(16 16 16 / .65);
     backdrop-filter: blur(3px);
-    animation: fadeIn .23s ease-out both;
 }
 
 .header {
@@ -59,6 +54,10 @@
     background: var(--surface);
 }
 
+.stats > :nth-child(3) {
+    grid-column: 1 / -1;
+}
+
 .stats dt {
     color: var(--muted);
     font: 700 .75rem var(--mono);
@@ -80,15 +79,12 @@
 }
 
 @keyframes arrive {
-    from { opacity: 0; transform: translateY(12px) scale(.98); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
+    from { transform: translateY(12px) scale(.98); }
+    to { transform: translateY(0) scale(1); }
 }
 
-@keyframes fadeIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .dialog[open], .dialog::backdrop { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+    .dialog[open] {
+        animation: var(--popup-fade-animation), arrive .26s cubic-bezier(.2, .7, .3, 1) both;
+    }
 }

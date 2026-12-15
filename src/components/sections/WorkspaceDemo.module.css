@@ -16,7 +16,7 @@
     .actions button, .toolbar button { min-height: 44px; }
     .panel input, .panel textarea, .panel select { min-width: 0; width: 100%; }
     .listRow { align-items: stretch; }
-    table { min-width: 560px; }
+    .tableScroll table { min-width: 560px; }
 }
 .workspaceFields { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
 .workspaceFields label:has(input[type="checkbox"]) { display: flex; align-items: center; }

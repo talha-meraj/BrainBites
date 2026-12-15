@@ -11,6 +11,8 @@ import DailyCrosswordCompletion from '../models/DailyCrosswordCompletion.js';
 const connectDB = async (uri, options) => {
     await mongoose.connect(uri, options);
     await Promise.all([User, Session, Puzzle, Feedback, Score, HeatwordAttempt, DailyChallenge, DailyCrosswordCompletion].map((model) => model.init()));
+    // Keep signed-in Daily attempts for analytics. Guest attempts still expire.
+    await HeatwordAttempt.updateMany({ rankedKey: { $exists: true }, expiresAt: { $type: 'date' } }, { $unset: { expiresAt: 1 } });
     console.log('MongoDB connected successfully');
 };
 

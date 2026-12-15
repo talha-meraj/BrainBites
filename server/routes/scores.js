@@ -8,6 +8,7 @@ import { rankedStatsFor } from '../utils/rankedStats.js';
 import heatwordDate from '../utils/heatwordDate.js';
 
 const router = express.Router();
+const rankedScoreWindowMs = 7 * 86_400_000;
 
 router.post('/', rateLimit(30, 60_000), authenticate, async (req, res) => {
     const { attemptId, timeZone } = req.body ?? {};
@@ -17,7 +18,8 @@ router.post('/', rateLimit(30, 60_000), authenticate, async (req, res) => {
     const localDate = heatwordDate(timeZone);
     if (!localDate) return res.status(400).json({ error: 'Invalid time zone.' });
     const attempt = await HeatwordAttempt.findOne({ _id: attemptId, userId: req.user.id,
-        rankedKey: { $exists: true }, won: true, finishedAt: { $exists: true }, expiresAt: { $gt: new Date() } }).lean();
+        rankedKey: { $exists: true }, won: true, finishedAt: { $exists: true },
+        startedAt: { $gt: new Date(Date.now() - rankedScoreWindowMs) } }).lean();
     if (!attempt) return res.status(404).json({ error: 'No eligible daily Heatword win was found.' });
 
     const timeSeconds = Math.max(1, Math.round((attempt.finishedAt - attempt.startedAt) / 1000));

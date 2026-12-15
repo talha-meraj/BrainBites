@@ -179,7 +179,7 @@ export default function Navbar({
             </div>
             {menuOpen && (
                 <div
-                    className={styles.drawerBackdrop}
+                    className={`${styles.drawerBackdrop} popup-fade-in`}
                     aria-hidden="true"
                     onClick={() => setMenuOpen(false)}
                 />
@@ -190,7 +190,7 @@ export default function Navbar({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="navigation-drawer-title"
-                className={`${styles.drawer} ${menuOpen ? styles.drawerOpen : ''}`}
+                className={`${styles.drawer} ${menuOpen ? `${styles.drawerOpen} popup-fade-in` : ''}`}
                 inert={!menuOpen || undefined}
             >
                 <div className={styles.drawerHeading}>

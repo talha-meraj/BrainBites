@@ -1,0 +1,146 @@
+.dialog {
+    width: min(460px, calc(100% - 24px));
+    max-height: calc(100dvh - 24px);
+    margin: auto;
+    padding: 0;
+    border: 2px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: var(--shadow-lg);
+    overscroll-behavior: contain;
+}
+
+.dialog::backdrop {
+    background: rgb(16 16 16 / .65);
+}
+
+.header {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: clamp(12px, 3vw, 18px);
+    border-bottom: 1px solid var(--ink);
+    background: var(--paper);
+}
+
+.header h2 {
+    margin: 0;
+    font-size: clamp(1.1rem, 4vw, 1.4rem);
+    letter-spacing: -.045em;
+}
+
+.closeButton {
+    display: grid;
+    flex: 0 0 36px;
+    height: 36px;
+    place-items: center;
+    border: 1px solid var(--ink);
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+}
+
+.closeButton:hover {
+    background: var(--panel);
+}
+
+.content {
+    padding: clamp(12px, 4vw, 20px);
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    margin: 0 0 12px;
+    border: 1px solid var(--ink);
+    background: var(--ink);
+}
+
+.stats div {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    padding: clamp(12px, 3vw, 18px);
+    background: var(--panel);
+}
+
+.stats dt {
+    color: var(--muted);
+    font-size: var(--type-ui);
+    font-weight: 700;
+}
+
+.stats dd {
+    margin: 0;
+    font: 700 clamp(1.45rem, 4vw, 2rem) var(--mono);
+}
+
+.distribution,
+.notice {
+    border: 1px solid var(--ink);
+    background: var(--surface);
+}
+
+.distribution h3,
+.notice {
+    padding: 12px;
+    margin: 0;
+}
+
+.distribution h3 {
+    font-size: 1rem;
+}
+
+.chart {
+    display: flex;
+    list-style: none;
+    padding: 0 16px 12px;
+    margin: 0;
+    font: 700 var(--type-ui) var(--mono);
+    text-align: center;
+}
+
+.chart li {
+    flex: 1;
+    min-width: 0;
+}
+
+.barTrack {
+    display: flex;
+    align-items: end;
+    justify-content: center;
+    height: 100px;
+    margin-top: 22px;
+    border-bottom: 1px solid var(--line);
+}
+
+.bar {
+    position: relative;
+    width: min(64px, 68%);
+    background: var(--green);
+}
+
+.failureBar {
+    background: var(--red);
+}
+
+.bar span {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.barLabel {
+    display: block;
+    margin-top: 5px;
+}
+
+@media (max-width: 620px) {
+    .chart { padding-inline: 8px; }
+}

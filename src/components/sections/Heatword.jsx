@@ -1,14 +1,17 @@
 import { requestJson } from '../../api';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Copy, HelpCircle, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Check, Copy, HelpCircle, RotateCcw } from 'lucide-react';
 import Modal from '../common/Modal';
 import PuzzleVictory, { usePuzzleVictory } from '../common/PuzzleVictory';
 import CompletedPuzzleComponent from '../common/CompletedPuzzleComponent';
 import { alphabetDistance, gradeGuess, heatwordMaxGuesses } from '../../data/heatword';
 import createHeatwordShareImage from '../../data/heatwordShareImage';
+import HeatwordAnalytics from './HeatwordAnalytics';
 import styles from './Heatword.module.css';
 
 const KEY_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+const COPY_PENDING = 'Preparing image…';
+const COPY_SUCCESS = 'Image copied to clipboard.';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const infiniteWords = [
@@ -30,13 +33,31 @@ function infiniteAttempt(previousSolution) {
   };
 }
 
-function HeatwordShare({ result, allowSolution = false }) {
+function HeatwordCopyToast({ status }) {
+  const [dismissed, setDismissed] = useState(false);
+
+  useEffect(() => {
+    const fadeInMs = window.matchMedia('(prefers-reduced-motion: no-preference)').matches ? 180 : 0;
+    const timeout = window.setTimeout(() => setDismissed(true), fadeInMs + 2000);
+    return () => window.clearTimeout(timeout);
+  }, []);
+
+  return <div className={`${styles.copyToast} ${dismissed ? styles.copyToastDismissed : ''}`} aria-hidden="true">
+    <button type="button" className={`${styles.copyToastButton} popup-fade-in`} tabIndex={-1}
+      onMouseDown={(event) => event.preventDefault()} onClick={() => setDismissed(true)}>
+      {status === COPY_SUCCESS && <Check size={15} aria-hidden="true" />}{status}
+    </button>
+  </div>;
+}
+
+function HeatwordShare({ result, allowSolution = false, children }) {
   const [status, setStatus] = useState('');
   const [copying, setCopying] = useState(false);
   const [download, setDownload] = useState(null);
   const copyInProgress = useRef(false);
   const downloadLink = useRef(null);
   const hasLetters = result.guesses.every(({ word }) => word?.length === 5);
+  const showToast = status === COPY_PENDING || status === COPY_SUCCESS;
 
   useEffect(() => {
     if (!download) return;
@@ -50,7 +71,7 @@ function HeatwordShare({ result, allowSolution = false }) {
     copyInProgress.current = true;
     setCopying(true);
     setDownload(null);
-    setStatus('Preparing image…');
+    setStatus(COPY_PENDING);
     try {
       const png = createHeatwordShareImage({ ...result, showLetters, theme: getComputedStyle(event.currentTarget) });
       let feedback;
@@ -62,7 +83,7 @@ function HeatwordShare({ result, allowSolution = false }) {
         try {
           // Request clipboard access during the click, while PNG encoding is pending.
           await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
-          setStatus('Image copied to clipboard.');
+          setStatus(COPY_SUCCESS);
           return;
         } catch (error) {
           feedback = ['NotAllowedError', 'SecurityError'].includes(error?.name)
@@ -89,8 +110,10 @@ function HeatwordShare({ result, allowSolution = false }) {
       <button type="button" className={styles.textButton} aria-disabled={copying || undefined} onClick={(event) => copyResult(event, false)}>
         <Copy size={15} aria-hidden="true" /> {allowSolution ? 'Share Hidden' : 'Share'}
       </button>
+      {children}
     </div>
-    <span className={styles.shareStatus} role="status">{status}</span>
+    <span className={showToast ? styles.shareAnnouncement : styles.shareStatus} role="status">{status}</span>
+    {showToast && <HeatwordCopyToast key={status} status={status} />}
     {download && <a ref={downloadLink} className={styles.textButton} download={download.filename}>Download PNG</a>}
   </div>;
 }
@@ -109,6 +132,8 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
   const [message, setMessage] = useState('');
   const [scoreNotice, setScoreNotice] = useState('');
   const [showHelp, setShowHelp] = useState(false);
+  const [showAnalytics, setShowAnalytics] = useState(false);
+  const analyticsTrigger = useRef(null);
   const [lossSummary, setLossSummary] = useState(null);
   const [hoverLetter, setHoverLetter] = useState(null);
   const [pinnedLetter, setPinnedLetter] = useState(null);
@@ -208,8 +233,9 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
   const showRoundSummary = (result) => {
     if (!result.finished) return;
     setShowHelp(false);
-    if (result.won) celebrate(result.guesses.length, result.timeSeconds);
-    else setLossSummary({ phrase: 'Complete', won: false, answer: result.answer, timeSeconds: result.timeSeconds });
+    const guessesUsed = result.guesses.length;
+    if (result.won) celebrate(guessesUsed, result.timeSeconds);
+    else setLossSummary({ phrase: 'Complete', won: false, guesses: guessesUsed, timeSeconds: result.timeSeconds });
   };
 
   const submit = async () => {
@@ -299,14 +325,25 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
   while (rows.length < maxGuesses) rows.push(Array.from({ length: 5 }, () => ({ letter: '', color: 'empty' })));
   const puzzleLabel = infinite ? title : `Daily · ${attempt?.date ?? puzzleDate}`;
   const shareResult = { guesses, maxGuesses, won, timeSeconds: attempt?.timeSeconds, puzzleLabel, playerName };
+  const analyticsButton = <button type="button" className={styles.textButton} aria-haspopup={playerId ? 'dialog' : undefined}
+    onClick={(event) => {
+      if (!playerId) return setScreen('register');
+      analyticsTrigger.current = event.currentTarget;
+      setShowAnalytics(true);
+    }}>
+    {playerId ? 'View Analytics' : 'Register to get statistics'}
+  </button>;
+  const shareActions = finished && <HeatwordShare result={shareResult} allowSolution={infinite}>
+    {!infinite && analyticsButton}
+  </HeatwordShare>;
 
   if (guestResultOnly && !attempt) {
     return <section className={styles.standardPage}>
       <CompletedPuzzleComponent title={title} result={completion} heading="h1">
         <div className={styles.actions}>
-          {completion.guessColors?.length > 0 && <HeatwordShare result={{
+          {completion.guessColors?.length > 0 ? <HeatwordShare result={{
             ...shareResult, ...completion, guesses: completion.guessColors.map(colors => ({ colors }))
-          }} />}
+          }}>{analyticsButton}</HeatwordShare> : analyticsButton}
           <button type="button" className={styles.primaryButton} onClick={() => setScreen('heatword-infinite')}>Play Infinite Heatword</button>
           <button type="button" className={styles.textButton} onClick={() => setScreen('home')}><ArrowLeft size={16} /> Back to home</button>
         </div>
@@ -347,7 +384,7 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
           </div>)}
         </div>
         <div className={styles.status} role="status">{finished ? won ? `Solved in ${guesses.length} ${guesses.length === 1 ? 'guess' : 'guesses'}!` : `Out of guesses. The word was ${revealedAnswer}.` : message || (attempt ? `Guess ${guesses.length + 1} of ${maxGuesses}` : 'Loading puzzle…')}{scoreNotice ? ` — ${scoreNotice}` : ''}{scoreError ? ' — Score could not be saved.' : ''}</div>
-        {finished && <div className={styles.resultActions}><HeatwordShare result={shareResult} allowSolution={infinite} /></div>}
+        {shareActions && <div className={styles.resultActions}>{shareActions}</div>}
         <div className={styles.keyboard} aria-label="On-screen keyboard" onClick={(event) => {
           // Pointer users can resume typing without Enter activating the last clicked key.
           if (event.detail > 0) event.target.closest('button')?.blur();
@@ -380,8 +417,12 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
         <p className={styles.tip}>Example: If the answer letter at this position is A, B is hot and F is warm. The diagonal's yellow half independently indicates that the guessed letter also appears elsewhere in the word.</p>
       </div>
     </Modal>
-    <PuzzleVictory puzzle={title} victory={summary} onClose={() => { closeVictory(); setLossSummary(null); }}>
-      {finished && <HeatwordShare result={shareResult} allowSolution={infinite} />}
+    <PuzzleVictory puzzle={title} victory={summary} answer={revealedAnswer} onClose={() => { closeVictory(); setLossSummary(null); }}>
+      {shareActions}
     </PuzzleVictory>
+    {showAnalytics && <HeatwordAnalytics onClose={() => {
+      analyticsTrigger.current?.focus({ preventScroll: true });
+      setShowAnalytics(false);
+    }} />}
   </section>;
 }

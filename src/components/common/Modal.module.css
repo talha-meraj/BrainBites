@@ -7,7 +7,6 @@
     place-items: center;
     z-index: 1000;
     padding: 16px;
-    animation: fadeIn 0.15s ease-out;
 }
 
 .modalCard {
@@ -16,7 +15,6 @@
     border: 3px solid var(--ink);
     box-shadow: var(--shadow-lg);
     overflow: hidden;
-    animation: slideUp 0.18s ease-out;
 }
 
 .modalHeader {
@@ -58,24 +56,16 @@
     overflow-y: auto;
 }
 
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-    }
-
-    to {
-        opacity: 1;
-    }
+@media (prefers-reduced-motion: no-preference) {
+    .modalCard { animation: slideUp 180ms ease-out; }
 }
 
 @keyframes slideUp {
     from {
-        opacity: 0;
         transform: translateY(12px) scale(0.98);
     }
 
     to {
-        opacity: 1;
         transform: translateY(0) scale(1);
     }
 }

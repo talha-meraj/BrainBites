@@ -8,7 +8,7 @@ const schema = new mongoose.Schema({
     date: { type: String, required: true },
     startedAt: { type: Date, required: true },
     finishedAt: Date,
-    expiresAt: { type: Date, required: true },
+    expiresAt: Date,
     answer: { type: String, required: true },
     maxGuesses: { type: Number, required: true },
     guesses: { type: [String], default: [] },
@@ -16,5 +16,6 @@ const schema = new mongoose.Schema({
 }, { versionKey: false });
 
 schema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+schema.index({ userId: 1, date: -1 });
 
 export default mongoose.model('HeatwordAttempt', schema);

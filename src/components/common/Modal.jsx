@@ -47,7 +47,7 @@ export default function Modal({ isOpen, onClose, title, children, maxWidth = '50
 
     return (
         // --- 3. Backdrop Container: Clicking here closes the modal ---
-        <div className={styles.backdrop} onClick={onClose} role="dialog" aria-modal="true">
+        <div className={`${styles.backdrop} popup-fade-in`} onClick={onClose} role="dialog" aria-modal="true">
             {/* --- 4. Modal Window: stopPropagation prevents backdrop clicks from closing inside --- */}
             <div
                 className={styles.modalCard}

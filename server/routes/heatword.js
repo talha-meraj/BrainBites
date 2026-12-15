@@ -1,26 +1,31 @@
 import express from 'express';
-import { createHmac } from 'node:crypto';
 import { DailyChallenge } from '../models/DailyChallenge.js';
 import HeatwordAttempt from '../models/HeatwordAttempt.js';
-import { authenticateOptional } from '../middleware/authMiddleware.js';
+import Score from '../models/Score.js';
+import { authenticate, authenticateOptional } from '../middleware/authMiddleware.js';
 import rateLimit from '../middleware/rateLimit.js';
+import heatwordAnswer from '../utils/heatwordAnswer.js';
 import heatwordDate from '../utils/heatwordDate.js';
 import { gradeGuess, heatwordMaxGuesses } from '../../src/data/heatword.js';
 
 const router = express.Router();
 
-const DAILY_WORDS = ['ACORN', 'ALERT', 'AMBER', 'APPLE', 'BLEND', 'BRAVE', 'CEDAR', 'CHARM', 'COAST', 'CRANE', 'DANCE', 'DELTA', 'EMBER', 'FLARE', 'FLOOD', 'FROST', 'GRAIN', 'GROVE', 'HAZEL', 'HONEY', 'IVORY', 'LEMON', 'MAPLE', 'NORTH', 'OLIVE', 'OPERA', 'PEARL', 'PIANO', 'QUIET', 'RAVEN', 'RIVER', 'SHORE', 'SOLAR', 'TRAIL', 'WHEAT'];
 const dayMs = 86_400_000;
 
 async function resolveChallenge(date, secret) {
-    const daily = await DailyChallenge.findOne({ date }).lean();
-    if (daily) {
-        return { date, answerWord: daily.answerWord, maxGuesses: daily.maxGuesses || heatwordMaxGuesses };
+    const existing = await DailyChallenge.findOne({ date }).lean();
+    if (existing) return existing;
+
+    const fields = { answerWord: heatwordAnswer(date, secret), maxGuesses: heatwordMaxGuesses };
+    try {
+        return await DailyChallenge.findOneAndUpdate({ date }, { $setOnInsert: fields },
+            { upsert: true, returnDocument: 'after' }).lean();
+    } catch (error) {
+        if (error.code !== 11000) throw error;
+        const challenge = await DailyChallenge.findOne({ date }).lean();
+        if (!challenge) throw error;
+        return challenge;
     }
-    const parity = Math.floor(Date.parse(date) / dayMs) % 2;
-    const words = DAILY_WORDS.filter((_, index) => index % 2 === parity);
-    const index = createHmac('sha256', secret).update(`heatword:${date}`).digest().readUInt32BE() % words.length;
-    return { date, answerWord: words[index], maxGuesses: heatwordMaxGuesses };
 }
 
 /**
@@ -33,11 +38,38 @@ router.get('/daily', async (req, res) => {
     if (round !== 0) return res.status(400).json({ error: 'Play Infinite Heatword in the browser.' });
     const date = heatwordDate(req.query.timeZone);
     if (!date) return res.status(400).json({ error: 'Invalid time zone.' });
-    const { maxGuesses } = await resolveChallenge(date, req.app.locals.config.jwtSecret);
-    return res.json({ date, round, maxGuesses, wordLength: 5 });
+    const daily = await DailyChallenge.findOne({ date }).select('maxGuesses').lean();
+    return res.json({ date, round, maxGuesses: daily?.maxGuesses || heatwordMaxGuesses, wordLength: 5 });
 });
 
 const validAttemptId = (id) => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id);
+const attemptTime = (attempt) => attempt.finishedAt
+    ? Math.max(1, Math.round((attempt.finishedAt - attempt.startedAt) / 1000))
+    : null;
+
+router.get('/analytics', authenticate, async (req, res) => {
+    const userId = req.user.id;
+    const [attempts, scores] = await Promise.all([
+        HeatwordAttempt.find({ userId, rankedKey: { $exists: true }, 'guesses.0': { $exists: true } })
+            .select('date guesses maxGuesses won startedAt finishedAt').lean(),
+        Score.find({ userId, category: 'heatword', puzzleId: 'heatword-daily', verified: true, completed: true,
+            guessesUsed: { $gte: 1 }, challengeDate: { $type: 'string' } }).select('challengeDate guessesUsed timeSeconds').lean()
+    ]);
+    // Older Daily wins can still be recovered from their verified scores.
+    const byDate = new Map(scores.map(({ challengeDate, guessesUsed, timeSeconds }) => [challengeDate, {
+        date: challengeDate, outcome: 'solved', guessesUsed, maxGuesses: null, timeSeconds
+    }]));
+    for (const attempt of attempts) {
+        byDate.set(attempt.date, {
+            date: attempt.date,
+            outcome: attempt.finishedAt ? (attempt.won ? 'solved' : 'out-of-guesses') : 'unfinished',
+            guessesUsed: attempt.guesses.length,
+            maxGuesses: attempt.maxGuesses,
+            timeSeconds: attemptTime(attempt)
+        });
+    }
+    return res.json({ attempts: [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date)) });
+});
 
 function viewAttempt(attempt) {
     const finished = Boolean(attempt.finishedAt);
@@ -49,7 +81,7 @@ function viewAttempt(attempt) {
         guesses: attempt.guesses.map((word) => ({ word, colors: gradeGuess(word, attempt.answer) })),
         won: attempt.won,
         finished,
-        timeSeconds: finished ? Math.max(1, Math.round((attempt.finishedAt - attempt.startedAt) / 1000)) : null,
+        timeSeconds: attemptTime(attempt),
         answer: finished ? attempt.answer : null
     };
 }
@@ -72,11 +104,13 @@ router.post('/attempts', rateLimit(40, 60_000), authenticateOptional, async (req
         date: challenge.date,
         userId: req.user?.id ?? null,
         answer: challenge.answerWord,
-        maxGuesses: challenge.maxGuesses,
-        startedAt: now,
-        expiresAt: new Date(now.getTime() + (rankedKey ? 7 : 2) * dayMs)
+        maxGuesses: challenge.maxGuesses || heatwordMaxGuesses,
+        startedAt: now
     };
-    if (!rankedKey) return res.status(201).json(viewAttempt(await HeatwordAttempt.create(fields)));
+    if (!rankedKey) {
+        const expiresAt = new Date(now.getTime() + 2 * dayMs);
+        return res.status(201).json(viewAttempt(await HeatwordAttempt.create({ ...fields, expiresAt })));
+    }
 
     try {
         const attempt = await HeatwordAttempt.findOneAndUpdate({ rankedKey }, { $setOnInsert: fields },
@@ -100,7 +134,8 @@ router.post('/guess', rateLimit(90, 60_000), authenticateOptional, async (req, r
     const now = new Date();
     const date = heatwordDate(timeZone, now);
     if (!date) return res.status(400).json({ error: 'Invalid time zone.' });
-    const filter = { _id: attemptId, date, userId: req.user?.id ?? null, expiresAt: { $gt: now } };
+    const filter = { _id: attemptId, date, userId: req.user?.id ?? null };
+    if (!req.user) filter.expiresAt = { $gt: now };
     const attempt = await HeatwordAttempt.findOne(filter).lean();
     if (!attempt) {
         return res.status(404).json({ error: 'This daily Heatword attempt expired. Open today’s puzzle to continue.' });
