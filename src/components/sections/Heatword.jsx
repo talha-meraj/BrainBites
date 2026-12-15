@@ -30,7 +30,7 @@ function infiniteAttempt(previousSolution) {
   };
 }
 
-function HeatwordShare({ result }) {
+function HeatwordShare({ result, allowSolution = false }) {
   const [status, setStatus] = useState('');
   const [copying, setCopying] = useState(false);
   const [download, setDownload] = useState(null);
@@ -82,12 +82,12 @@ function HeatwordShare({ result }) {
 
   return <div className={styles.share}>
     <div className={styles.shareButtons}>
-      <button type="button" className={styles.textButton} disabled={!hasLetters} aria-disabled={copying || undefined}
+      {allowSolution && <button type="button" className={styles.textButton} disabled={!hasLetters} aria-disabled={copying || undefined}
         title={hasLetters ? undefined : 'Letters are unavailable for this saved result'} onClick={(event) => copyResult(event, true)}>
         <Copy size={15} aria-hidden="true" /> Share Solution
-      </button>
+      </button>}
       <button type="button" className={styles.textButton} aria-disabled={copying || undefined} onClick={(event) => copyResult(event, false)}>
-        <Copy size={15} aria-hidden="true" /> Share Hidden
+        <Copy size={15} aria-hidden="true" /> {allowSolution ? 'Share Hidden' : 'Share'}
       </button>
     </div>
     <span className={styles.shareStatus} role="status">{status}</span>
@@ -347,7 +347,7 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
           </div>)}
         </div>
         <div className={styles.status} role="status">{finished ? won ? `Solved in ${guesses.length} ${guesses.length === 1 ? 'guess' : 'guesses'}!` : `Out of guesses. The word was ${revealedAnswer}.` : message || (attempt ? `Guess ${guesses.length + 1} of ${maxGuesses}` : 'Loading puzzle…')}{scoreNotice ? ` — ${scoreNotice}` : ''}{scoreError ? ' — Score could not be saved.' : ''}</div>
-        {finished && <div className={styles.resultActions}><HeatwordShare result={shareResult} /></div>}
+        {finished && <div className={styles.resultActions}><HeatwordShare result={shareResult} allowSolution={infinite} /></div>}
         <div className={styles.keyboard} aria-label="On-screen keyboard" onClick={(event) => {
           // Pointer users can resume typing without Enter activating the last clicked key.
           if (event.detail > 0) event.target.closest('button')?.blur();
@@ -381,7 +381,7 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
       </div>
     </Modal>
     <PuzzleVictory puzzle={title} victory={summary} onClose={() => { closeVictory(); setLossSummary(null); }}>
-      {finished && <HeatwordShare result={shareResult} />}
+      {finished && <HeatwordShare result={shareResult} allowSolution={infinite} />}
     </PuzzleVictory>
   </section>;
 }

@@ -40,19 +40,25 @@ export default async function createHeatwordShareImage({ guesses, maxGuesses, wo
     context.fillText('BrainBites', 40, 50);
     const brandEnd = 40 + context.measureText('BrainBites').width;
     context.font = '600 17px system-ui, sans-serif';
-    const name = playerName || 'Guest';
-    const halfNameWidth = Math.min(context.measureText(name).width, 190) / 2;
-    context.textAlign = 'center';
-    context.fillText(name, WIDTH / 2, 50, 190);
     context.textAlign = 'right';
     context.fillText(puzzleLabel, WIDTH - 40, 50, 175);
     const labelStart = WIDTH - 40 - Math.min(context.measureText(puzzleLabel).width, 175);
+    const ruleStart = brandEnd + 22;
+    const ruleEnd = labelStart - 22;
 
-    context.fillStyle = rule;
-    const leftRuleStart = brandEnd + 22;
-    const rightRuleStart = WIDTH / 2 + halfNameWidth + 22;
-    context.fillRect(leftRuleStart, 49, WIDTH / 2 - halfNameWidth - 22 - leftRuleStart, 2);
-    context.fillRect(rightRuleStart, 49, labelStart - 22 - rightRuleStart, 2);
+    if (showLetters) {
+        const name = playerName || 'Guest';
+        const halfNameWidth = Math.min(context.measureText(name).width, 190) / 2;
+        context.textAlign = 'center';
+        context.fillText(name, WIDTH / 2, 50, 190);
+        context.fillStyle = rule;
+        const rightRuleStart = WIDTH / 2 + halfNameWidth + 22;
+        context.fillRect(ruleStart, 49, WIDTH / 2 - halfNameWidth - 22 - ruleStart, 2);
+        context.fillRect(rightRuleStart, 49, ruleEnd - rightRuleStart, 2);
+    } else {
+        context.fillStyle = rule;
+        context.fillRect(ruleStart, 49, ruleEnd - ruleStart, 2);
+    }
 
     const gridLeft = (WIDTH - (5 * TILE + 4 * GAP)) / 2;
     context.textAlign = 'center';
