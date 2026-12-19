@@ -1,6 +1,6 @@
 export const heatwordMaxGuesses = 3;
 export const alphabetDistance = (a, b) => Math.abs(a.charCodeAt(0) - b.charCodeAt(0));
-export const heatwordRevealStepMs = 660;
+export const heatwordRevealStepMs = 1100;
 
 export function scheduleHeatwordReveal(letterCount, onReveal, onComplete) {
     let revealed = 0;
@@ -9,8 +9,8 @@ export function scheduleHeatwordReveal(letterCount, onReveal, onComplete) {
     function revealNext() {
         revealed += 1;
         onReveal(revealed);
-        // Give the final tile time to animate before enabling the next guess.
-        timer = setTimeout(revealed < letterCount ? revealNext : onComplete, heatwordRevealStepMs);
+        if (revealed === letterCount) onComplete();
+        else timer = setTimeout(revealNext, heatwordRevealStepMs);
     }
 
     timer = setTimeout(revealNext, heatwordRevealStepMs);

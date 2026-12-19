@@ -352,7 +352,8 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
   const rows = guesses.map((entry, rowIndex) => [...entry.word].map((letter, i) => {
     const revealingRow = reveal?.rowIndex === rowIndex;
     const visible = !revealingRow || i < reveal.revealed;
-    return { letter, color: visible ? entry.colors[i] : 'empty', animated: revealingRow && visible };
+    const flipping = revealingRow && i === reveal.revealed;
+    return { letter, color: visible ? entry.colors[i] : 'empty', revealColor: flipping ? entry.colors[i] : null };
   }));
   if (!finished && rows.length < maxGuesses) rows.push(Array.from({ length: 5 }, (_, i) => ({ letter: guess[i] || '', color: 'empty' })));
   while (rows.length < maxGuesses) rows.push(Array.from({ length: 5 }, () => ({ letter: '', color: 'empty' })));
@@ -413,7 +414,16 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
         </div>
         <div className={styles.board} role="grid" aria-label={`${maxGuesses} five-letter guesses`} aria-busy={revealing}>
           {rows.map((row, rowIndex) => <div className={styles.boardRow} role="row" key={rowIndex}>
-            {row.map(({ letter, color, animated }, colIndex) => <div role="gridcell" key={colIndex} aria-label={`Row ${rowIndex + 1}, letter ${colIndex + 1}: ${letter || 'empty'}${color !== 'empty' ? `, ${color}` : ''}`} className={`${styles.tile} ${styles[color]}${animated ? ` ${styles.tileReveal}` : ''}`}>{letter}</div>)}
+            {row.map(({ letter, color, revealColor }, colIndex) => (
+              <div role="gridcell" key={colIndex}
+                aria-label={`Row ${rowIndex + 1}, letter ${colIndex + 1}: ${letter || 'empty'}${color !== 'empty' ? `, ${color}` : ''}`}
+                className={`${styles.tile} ${revealColor ? styles.flippingTile : styles[color]}`}>
+                {revealColor ? <div className={styles.tileFlip} aria-hidden="true">
+                  <span className={`${styles.tileFace} ${styles.tileFront}`}>{letter}</span>
+                  <span className={`${styles.tileFace} ${styles.tileBack} ${styles[revealColor]}`}>{letter}</span>
+                </div> : letter}
+              </div>
+            ))}
           </div>)}
         </div>
         <div className={styles.status} role="status">{revealing ? 'Revealing guess…' : submitting ? 'Checking guess…' : finished ? won ? `Solved in ${guesses.length} ${guesses.length === 1 ? 'guess' : 'guesses'}!` : `Out of guesses. The word was ${revealedAnswer}.` : message || (attempt ? `Guess ${guesses.length + 1} of ${maxGuesses}` : 'Loading puzzle…')}</div>

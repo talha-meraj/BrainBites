@@ -12,10 +12,8 @@ test('Heatword reveals the five letters in order and unlocks after the last tile
     for (let count = 1; count <= 5; count++) {
         t.mock.timers.tick(heatwordRevealStepMs);
         assert.deepEqual(revealed, Array.from({ length: count }, (_, index) => index + 1));
-        assert.equal(completed, false);
+        assert.equal(completed, count === 5);
     }
-    t.mock.timers.tick(heatwordRevealStepMs);
-    assert.equal(completed, true);
 });
 
 test('Leaving Heatword cancels the remaining tile reveals and completion callback', t => {

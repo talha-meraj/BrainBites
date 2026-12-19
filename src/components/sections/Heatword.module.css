@@ -85,8 +85,29 @@
    color: var(--ink)
 }
 
-.tileReveal {
-   animation: tile-fade 520ms ease-out both;
+.flippingTile {
+   border: 0;
+   background: transparent;
+}
+
+.tileFlip {
+   position: relative;
+   width: 100%;
+   height: 100%;
+   animation: tile-fade 1000ms cubic-bezier(.62, 0, .38, 1) both;
+}
+
+.tileFace {
+   position: absolute;
+   inset: 0;
+   display: grid;
+   place-items: center;
+   border: 1px solid var(--line);
+   background: var(--surface);
+}
+
+.tileFront {
+   display: none;
 }
 
 @keyframes tile-fade {
@@ -95,14 +116,32 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-   .tileReveal {
+   .flippingTile {
+      perspective: 320px;
+   }
+
+   .tileFlip {
+      transform-style: preserve-3d;
       animation-name: tile-reveal;
+   }
+
+   .tileFace {
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+   }
+
+   .tileFront {
+      display: grid;
+   }
+
+   .tileBack {
+      transform: rotateY(180deg);
    }
 }
 
 @keyframes tile-reveal {
-   from { transform: perspective(240px) rotateY(-78deg); opacity: .6; }
-   to { transform: perspective(240px) rotateY(0); opacity: 1; }
+   from { transform: rotateY(0deg); }
+   to { transform: rotateY(180deg); }
 }
 
 .exact {
