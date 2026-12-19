@@ -2,7 +2,7 @@
 - **Live Application:** https://brainbitesgames.vercel.app/
 - **Video Demo:** https://youtu.be/q09zYPkPZJM?si=S9CJoMOfE1QNAUoX
 
-BrainBites is a full-stack daily puzzle and brain-training web platform built with React, Vite, Express, and MongoDB. It features an interactive daily word challenge (**Heatword**), a playable puzzle archive (**Daily Brain Teaser**, **Logic Puzzles**, **Memory Match**, and **Word Scramble**), live category leaderboards, streak tracking, and role-based workspaces for **Players**, **Creators**, and **Administrators**.
+BrainBites is a daily puzzle website built with React, Vite, Express, and MongoDB. The home page features Daily Heatword and the crossword, with practice puzzles in the archive and workspaces for players, creators, and administrators.
 
 ---
 
@@ -10,10 +10,10 @@ BrainBites is a full-stack daily puzzle and brain-training web platform built wi
 
 - **Heatword:** Daily Heatword resets at local midnight. The server hashes each date with the BrainBites site salt and a private server key, then saves the selected word when the first round starts. A word already scheduled for the date takes precedence. Infinite Heatword offers unlimited rounds in the browser without saving results.
 - **Puzzle Library & Archive:** Published puzzle catalog with search, category filtering, and interactive archive games.
-- **Scoring, Streaks & Leaderboards:** Verified Daily Heatword wins earn ranked points and count toward streaks.
+- **Daily Heatword Analytics:** Signed-in players can view their attempts, wins, fastest solve, and guess distribution.
 - **Authentication & RBAC:** HTTP-only cookie + JWT session authentication, password reset via email, opt-in daily reminders, and role-based access control (`Guest`, `Player`, `Creator`, `Administrator`).
 - **Creator Studio:** Draft, edit, preview, publish/unpublish puzzles, and review player feedback.
-- **Admin Moderation & Audit:** User search/suspension/role management, puzzle moderation holds, and score flagging with automatic leaderboard adjustments.
+- **Admin Moderation:** Search, suspend, and manage users, and moderate published puzzles.
 - **Accessible Neo-Brutalist UI:** Light/dark theme persistence, keyboard-navigable game boards, and responsive layouts.
 
 ---
@@ -99,7 +99,7 @@ Import the repository root as a Vite project and select Node.js 24. `vercel.json
 
 Set `MONGODB_URI` to a MongoDB server that the function can reach, and set a persistent random `JWT_SECRET` of at least 32 bytes. Configure these separately for Production and Preview, with a separate preview database. Keep Vercel system environment variables enabled so the function can select the right HTTPS URL. `APP_PUBLIC_URL` can override that URL, such as for password-reset links on a custom domain. If using account recovery, configure `SMTP_URL` and `SMTP_FROM` for that environment.
 
-After deployment, verify `/api/health`, sign-in, and a ranked Heatword solve on the hosted URL. For a legacy database, run the existing workspace migration once through the standalone server before switching traffic. The built-in rate limits apply per function instance. Daily reminder emails need a separate scheduled job on Vercel.
+After deployment, verify `/api/health`, sign-in, and a saved Daily Heatword result on the hosted URL. For a legacy database, run the existing workspace migration once through the standalone server before switching traffic. The built-in rate limits apply per function instance. Daily reminder emails need a separate scheduled job on Vercel.
 
 ---
 
@@ -228,59 +228,24 @@ Response (`200 OK`):
 
 ---
 
-### Scores, Leaderboards & Dashboard (`/api/scores`, `/api/leaderboard`, `/api/dashboard`)
+### Daily Results & Analytics
 
 | Method | Endpoint | Auth | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/scores` | Authenticated | Record the caller's verified daily Heatword win. Retrying returns the same score. |
-| `GET` | `/api/leaderboard?category=overall&limit=50` | Public | Ranked players by verified, unflagged scores |
-| `GET` | `/api/dashboard/stats` | Authenticated | Personal stats, recent scores, and overview totals |
-
-**Example — Submit Score (`POST /api/scores`)**
-
-Request:
-```json
-{
-  "attemptId": "ca411833-d923-4c21-9655-c7840dc36d2a"
-}
-```
-
-Response (`200 OK`):
-```json
-{
-  "score": {
-    "_id": "665f2b3c4d5e6f7a8b9c0e1f",
-    "category": "heatword",
-    "points": 920
-  },
-  "stats": {
-    "completedCount": 15,
-    "currentStreak": 4,
-    "longestStreak": 7,
-    "scores": {
-      "overall": 4250,
-      "word": 0,
-      "crossword": 0,
-      "heatword": 4250
-    }
-  }
-}
-```
-
-Historical score records remain available for audit. Public rankings and player streaks use verified scores recorded by the new attempt flow.
+| `GET` | `/api/daily-completions` | Authenticated | Read the caller’s current Daily Heatword and crossword results |
+| `PUT` | `/api/daily-completions/crossword` | Authenticated | Save a solved daily crossword |
+| `GET` | `/api/heatword/analytics` | Authenticated | Read the caller’s Daily Heatword attempt summaries |
 
 ---
 
-### Feedback & Admin Audit (`/api/feedback`, `/api/admin/audit`, `/api/workspace`)
+### Feedback & Workspaces (`/api/feedback`, `/api/workspace`)
 
 | Method | Endpoint | Auth | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/feedback` | `Creator`, `Administrator` | List player feedback for owned/all puzzles |
 | `POST` | `/api/feedback` | Authenticated | Submit feedback on a published puzzle |
 | `PATCH` | `/api/feedback/:id` | `Creator`, `Administrator` | Toggle feedback reviewed status |
-| `GET` | `/api/admin/audit?flagged=` | `Administrator` | List recent score submissions |
-| `PATCH` | `/api/admin/audit/:id/flag` | `Administrator` | Flag/unflag a score and adjust player totals |
-| `GET/POST/PATCH` | `/api/workspace/*` | Authenticated (`Creator`/`Administrator`) | Workspace puzzle management, moderation, and audit |
+| `GET/POST/PATCH` | `/api/workspace/*` | Authenticated | Player feedback, creator puzzle management, and administrator moderation |
 
 ---
 

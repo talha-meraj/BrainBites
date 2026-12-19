@@ -157,52 +157,11 @@ export function CreatorFeedback() {
     </div>}</WorkspaceList>;
 }
 
-export function ScoreAudit() {
-    const path = '/workspace/admin/scores';
-    return <WorkspaceList path={path}>{({ scores }, reload) => <div className={styles.panel}>
-        <h2>Recorded scores</h2>
-        <WorkspaceList path="/workspace/admin/puzzles">{({ puzzles }) => (
-            <WorkspaceForm path={path} label="Record score"
-                toBody={form => ({ ...Object.fromEntries(form), points: Number(form.get('points')) })}
-                onSaved={(data, form) => { form.reset(); reload(); }}>
-                <label>Record reference<input name="reference" maxLength={120} required /></label>
-                <label>Player username<input name="username" maxLength={256} required /></label>
-                <label>Puzzle<select name="puzzleId" defaultValue="" required>
-                    <option value="" disabled>Choose a puzzle</option>
-                    {puzzles.map(puzzle => <option key={puzzle._id} value={puzzle._id}>{puzzle.title}</option>)}
-                </select></label>
-                <label>Points<input name="points" type="number" min="0" step="1" required /></label>
-            </WorkspaceForm>
-        )}</WorkspaceList>
-        {!scores.length && <p>No recorded scores.</p>}
-        {scores.map(score => <article key={score._id} className={styles.listRow}>
-            <div>
-                <h3>{score.player?.username || score.username || 'Player'} · {score.points} points</h3>
-                <p>{score.puzzle?.title || score.puzzleId}{score.reference ? ` · ${score.reference}` : ''}</p>
-                {score.flagged && <p>Flagged: {score.flagReason}</p>}
-            </div>
-            <WorkspaceForm path={`${path}/${score._id}/flag`} method="PATCH" label={score.flagged ? 'Clear flag' : 'Flag score'}
-                toBody={form => ({ flagged: !score.flagged, reason: form.get('reason') })}
-                onSaved={(data, form) => { form.reset(); reload(); }}>
-                {!score.flagged && <label>Flag reason<input name="reason" maxLength={1000} required /></label>}
-            </WorkspaceForm>
-        </article>)}
-    </div>}</WorkspaceList>;
-}
-
-export function PlayerTools({ user, timeZone, refreshSession }) {
+export function PlayerTools({ user, refreshSession }) {
     const [preferenceNotice, setPreferenceNotice] = useState('');
     const [feedbackNotice, setFeedbackNotice] = useState('');
     const path = '/workspace/feedback-puzzles';
     return <>
-        <WorkspaceList path={`/dashboard/stats?timeZone=${encodeURIComponent(timeZone || 'UTC')}`}>{({ playerStats, recentScores }) => <div className={styles.panel}>
-            <h2>Progress</h2>
-            <p>{playerStats.completedCount} completed · {playerStats.currentStreak} day streak · {playerStats.scores.overall} points</p>
-            {!!recentScores.length && <>
-                <h3>Recent scores</h3>
-                {recentScores.map(score => <p key={score._id}>{score.puzzleId} · {score.points} points{score.flagged ? ' · Flagged' : ''}</p>)}
-            </>}
-        </div>}</WorkspaceList>
         <div className={styles.panel}>
             <h2>Email preferences</h2>
             <WorkspaceForm path="/auth/preferences" method="PATCH" label="Save email preferences"

@@ -1,6 +1,6 @@
 import styles from './WorkspaceDemo.module.css';
 import AdminUsers from './AdminUsers';
-import { CreatorFeedback, PlayerTools, PuzzleEditor, PuzzlesPanel, ScoreAudit } from './WorkspacePanels';
+import { CreatorFeedback, PlayerTools, PuzzleEditor, PuzzlesPanel } from './WorkspacePanels';
 
 const labels = {
     'creator-overview': ['CREATOR SPACE', 'Creator overview'],
@@ -10,17 +10,16 @@ const labels = {
     'admin-overview': ['ADMINISTRATION', 'Overview'],
     'admin-users': ['ACCOUNT MANAGEMENT', 'Users'],
     'admin-puzzles': ['CONTENT MODERATION', 'Puzzles'],
-    'admin-audit': ['SCORING', 'Score audit'],
-    'player-dashboard': ['PLAYER SPACE', 'My progress']
+    'player-dashboard': ['PLAYER SPACE', 'My account']
 };
 
 const quickActions = {
     'creator-overview': [['My puzzles', 'creator-puzzles'], ['Create a puzzle', 'creator-editor'], ['Read feedback', 'creator-feedback']],
-    'admin-overview': [['Manage users', 'admin-users'], ['Review puzzles', 'admin-puzzles'], ['Audit scores', 'admin-audit']],
-    'player-dashboard': [['Play Daily Heatword', 'heatword'], ['Play Infinite Heatword', 'heatword-infinite'], ['View leaderboard', 'leaderboard']]
+    'admin-overview': [['Manage users', 'admin-users'], ['Review puzzles', 'admin-puzzles']],
+    'player-dashboard': [['Play Daily Heatword', 'heatword'], ['Play Daily Crossword', 'daily-crossword'], ['Play Infinite Heatword', 'heatword-infinite']]
 };
 
-export default function WorkspaceDemo({ screen, setScreen, refreshSession, user, timeZone, heatwordFinished }) {
+export default function WorkspaceDemo({ screen, setScreen, refreshSession, user, heatwordFinished }) {
     const [eyebrow, heading] = labels[screen];
     const actions = quickActions[screen]?.filter(([, target]) => target !== 'heatword-infinite' || heatwordFinished);
     return (
@@ -40,8 +39,7 @@ export default function WorkspaceDemo({ screen, setScreen, refreshSession, user,
             {screen === 'creator-feedback' && <CreatorFeedback />}
             {screen === 'admin-users' && <AdminUsers refreshSession={refreshSession} />}
             {screen === 'admin-puzzles' && <PuzzlesPanel key="administrator" administrator />}
-            {screen === 'admin-audit' && <ScoreAudit />}
-            {screen === 'player-dashboard' && <PlayerTools key={user.id} user={user} timeZone={timeZone} refreshSession={refreshSession} />}
+            {screen === 'player-dashboard' && <PlayerTools key={user.id} user={user} refreshSession={refreshSession} />}
         </section>
     );
 }

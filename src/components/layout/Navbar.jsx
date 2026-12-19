@@ -4,10 +4,8 @@ import BrandMark from '../common/BrandMark';
 import styles from './Navbar.module.css';
 
 const PLAY_LINKS = [
-    { id: 'home', label: 'Daily puzzle' },
-    { id: 'puzzles', label: 'Puzzles', sectionId: 'puzzle-library' },
+    { id: 'home', label: 'Daily puzzles' },
     { id: 'archive', label: 'Archive' },
-    { id: 'leaderboard', label: 'Leaderboard' },
     { id: 'help', label: 'Help' }
 ];
 
@@ -24,6 +22,7 @@ const WORKSPACE_TABS = {
  * @param {Object} user - User session data
  * @param {string} theme - Active theme ('light' | 'dark')
  * @param {Function} toggleTheme - Callback to toggle dark mode
+ * @param {Function} onOpenHelp - Opens the puzzle help dialog
  * @param {Function} onLogout - Callback to log out
  * @param {Function} onOpenWorkspace - Callback to open the account workspace
  * @param {string[]} workspaceScreens - Screens available in the account's workspace
@@ -35,44 +34,15 @@ export default function Navbar({
     theme,
     toggleTheme,
     onLogout,
+    onOpenHelp,
     onOpenWorkspace,
     workspaceScreens
 }) {
     const role = user?.role ?? 'Guest';
     const [menuOpen, setMenuOpen] = useState(false);
-    const [homeSection, setHomeSection] = useState('home');
-    const header = useRef(null);
     const menuButton = useRef(null);
     const drawer = useRef(null);
     const closeButton = useRef(null);
-    useEffect(() => {
-        if (currentScreen !== 'home') { setHomeSection('home'); return; }
-        const library = document.getElementById('puzzle-library');
-        const scrollRoot = document.scrollingElement;
-        const toolbar = header.current;
-        if (!library || !scrollRoot || !toolbar) return;
-
-        const updateSection = () => {
-            const { top, bottom } = library.getBoundingClientRect();
-            const headerBottom = toolbar.getBoundingClientRect().bottom;
-            const visible = top < scrollRoot.clientHeight && bottom > headerBottom;
-            const remaining = scrollRoot.scrollHeight - scrollRoot.clientHeight - scrollRoot.scrollTop;
-            const atPageEnd = scrollRoot.scrollTop > 0 && remaining <= 2;
-            setHomeSection((top <= headerBottom + 48 || (atPageEnd && visible)) ? 'puzzles' : 'home');
-        };
-        updateSection();
-        const observer = new ResizeObserver(updateSection);
-        observer.observe(toolbar);
-        observer.observe(document.body);
-        window.addEventListener('scroll', updateSection, { passive: true });
-        window.addEventListener('resize', updateSection);
-        return () => {
-            observer.disconnect();
-            window.removeEventListener('scroll', updateSection);
-            window.removeEventListener('resize', updateSection);
-        };
-    }, [currentScreen]);
-
     useEffect(() => {
         if (!menuOpen) return;
         const trigger = menuButton.current;
@@ -110,24 +80,14 @@ export default function Navbar({
     const links = workspaceTab
         ? [...PLAY_LINKS, { id: workspaceHome, ...workspaceTab }]
         : PLAY_LINKS;
-    const activeScreen = currentScreen === 'home' ? homeSection : currentScreen;
+    const activeScreen = ['heatword', 'daily-crossword', 'heatword-infinite'].includes(currentScreen) ? 'home' : currentScreen;
     const activeLink = workspaceTab && workspaceScreens.includes(currentScreen) ? workspaceHome : activeScreen;
 
-    // Handle navigation click with smooth section scrolling on Home
-    const handleNavClick = (link) => {
+    const handleNavClick = (link, event) => {
         setMenuOpen(false);
 
-        if (link.sectionId) {
-            if (currentScreen !== 'home') {
-                setScreen('home');
-                requestAnimationFrame(() => {
-                    requestAnimationFrame(() => {
-                        document.getElementById(link.sectionId)?.scrollIntoView({ behavior: 'smooth' });
-                    });
-                });
-            } else {
-                document.getElementById(link.sectionId)?.scrollIntoView({ behavior: 'smooth' });
-            }
+        if (link.id === 'help') {
+            onOpenHelp(menuOpen ? menuButton.current : event.currentTarget);
             return;
         }
 
@@ -139,7 +99,7 @@ export default function Navbar({
     };
 
     return (
-        <header className={styles.siteHeader} ref={header}>
+        <header className={styles.siteHeader}>
             <div className={styles.workspaceNav} inert={menuOpen || undefined}>
                 <button
                     type="button"
@@ -159,7 +119,8 @@ export default function Navbar({
                             className={styles.workspaceLink}
                             data-workspace-tab={link.variant}
                             aria-current={activeLink === link.id ? 'location' : undefined}
-                            onClick={() => handleNavClick(link)}
+                            aria-haspopup={link.id === 'help' ? 'dialog' : undefined}
+                            onClick={(event) => handleNavClick(link, event)}
                         >
                             {link.label}
                         </button>
@@ -207,7 +168,8 @@ export default function Navbar({
                             className={styles.drawerButton}
                             data-workspace-tab={link.variant}
                             aria-current={activeLink === link.id ? 'location' : undefined}
-                            onClick={() => handleNavClick(link)}
+                            aria-haspopup={link.id === 'help' ? 'dialog' : undefined}
+                            onClick={(event) => handleNavClick(link, event)}
                         >
                             {link.label}
                         </button>

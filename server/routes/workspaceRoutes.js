@@ -1,10 +1,8 @@
 import express from 'express';
 import mongoose from 'mongoose';
 import { authenticate, requireRole } from '../middleware/authMiddleware.js';
-import User from '../models/User.js';
 import { Feedback } from '../models/Feedback.js';
 import { Puzzle } from '../models/Puzzle.js';
-import Score from '../models/Score.js';
 import rateLimit from '../middleware/rateLimit.js';
 
 const router = express.Router();
@@ -129,49 +127,8 @@ router.patch('/creator/feedback/:id', async (req, res) => {
     res.json({ feedback: feedbackView(feedback) });
 });
 
-router.get('/admin/scores', async (req, res) => {
-    const scores = await Score.find().populate('puzzle', 'title').populate('player', 'username').sort('-createdAt');
-    res.json({ scores });
-});
-
-router.post('/admin/scores', async (req, res) => {
-    const { puzzleId, points } = req.body ?? {};
-    const reference = text(req.body?.reference, 120);
-    const username = text(req.body?.username, 256);
-    if (!reference || reference.startsWith('heatword:') || !username || !mongoose.isObjectIdOrHexString(puzzleId) || !Number.isSafeInteger(points) || points < 0) {
-        return fail(res, 400, 'Enter a reference, player username, puzzle, and a nonnegative whole-number score.');
-    }
-    const [player, puzzle] = await Promise.all([
-        User.exists({ username, role: 'Player' }),
-        Puzzle.findById(puzzleId).select('type')
-    ]);
-    if (!player || !puzzle) return fail(res, 404, 'Player or puzzle not found.');
-    const category = puzzle.type === 'Heatword' ? 'heatword' : puzzle.type === 'Mini Crossword' ? 'crossword' : 'word';
-    const score = await Score.create({
-        reference, player: player._id, username, userId: player._id.toString(),
-        puzzle: puzzle._id, puzzleId: puzzle.id, category, points,
-        completed: false, recordedBy: req.user.id
-    });
-    await score.populate([{ path: 'puzzle', select: 'title' }, { path: 'player', select: 'username' }]);
-    res.status(201).json({ score });
-});
-
-router.patch('/admin/scores/:id/flag', async (req, res) => {
-    const { flagged } = req.body ?? {};
-    const reason = text(req.body?.reason, 1000);
-    if (typeof flagged !== 'boolean' || (flagged && !reason)) {
-        return fail(res, 400, 'Provide a reason up to 1,000 characters when flagging a score.');
-    }
-    const update = { flagged, flagReason: flagged ? reason : '', flaggedBy: req.user.id, flaggedAt: new Date() };
-    const score = await Score.findByIdAndUpdate(req.params.id, { $set: update }, { returnDocument: 'after' })
-        .populate('puzzle', 'title').populate('player', 'username');
-    if (!score) return fail(res, 404, 'Score not found.');
-    res.json({ score });
-});
-
 router.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
-    if (error.code === 11000 && error.keyPattern?.reference) return fail(res, 409, 'That score reference already exists.');
     console.error('Workspace request failed:', error);
     return fail(res, 500, 'Unable to complete the workspace request.');
 });

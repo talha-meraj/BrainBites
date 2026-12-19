@@ -124,13 +124,10 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
   const dailyAttemptId = useRef(guestAttemptId);
   const guestResultOnly = !infinite && !playerId && !guestAttemptId && Boolean(completion);
   const title = infinite ? 'Infinite Heatword' : 'Daily Heatword';
-  const [retryScore, setRetryScore] = useState(0);
-  const [scoreError, setScoreError] = useState(false);
   const [guess, setGuess] = useState('');
   const { maxGuesses = heatwordMaxGuesses, guesses = [], won = false, finished = false, answer: revealedAnswer } = attempt ?? {};
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState('');
-  const [scoreNotice, setScoreNotice] = useState('');
   const [showHelp, setShowHelp] = useState(false);
   const [showAnalytics, setShowAnalytics] = useState(false);
   const analyticsTrigger = useRef(null);
@@ -217,19 +214,6 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
     if (!infinite && attempt) onAttempt(attempt);
   }, [infinite, attempt, onAttempt]);
 
-  useEffect(() => {
-    if (!attempt?.ranked || !attempt.won) return;
-    const controller = new AbortController();
-    requestJson('/scores', { method: 'POST', body: { attemptId: attempt.id, timeZone }, signal: controller.signal })
-      .then((data) => {
-        if (!controller.signal.aborted) {
-          setScoreNotice(data.score.flagged ? 'Score under review.' : `Saved +${data.score.points} pts · Streak: ${data.stats.currentStreak} day(s)`);
-        }
-      })
-      .catch(() => { if (!controller.signal.aborted) setScoreError(true); });
-    return () => controller.abort();
-  }, [attempt, retryScore, timeZone]);
-
   const showRoundSummary = (result) => {
     if (!result.finished) return;
     setShowHelp(false);
@@ -301,7 +285,7 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
   useEffect(() => {
     const handler = (event) => {
       if (finished || summary || showHelp || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
-          event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+          event.target?.closest?.('input, textarea, select, [contenteditable], dialog[open], [aria-modal="true"]')) return;
       if (/^[a-z]$/i.test(event.key)) { event.preventDefault(); input(event.key.toUpperCase()); }
       else if (event.key === 'Backspace') { event.preventDefault(); erase(); }
       else if (event.key === 'Enter' && !event.target?.closest?.('button, a')) {
@@ -383,7 +367,7 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
             {row.map(({ letter, color }, colIndex) => <div role="gridcell" key={colIndex} aria-label={`Row ${rowIndex + 1}, letter ${colIndex + 1}: ${letter || 'empty'}${color !== 'empty' ? `, ${color}` : ''}`} className={`${styles.tile} ${styles[color]}`}>{letter}</div>)}
           </div>)}
         </div>
-        <div className={styles.status} role="status">{finished ? won ? `Solved in ${guesses.length} ${guesses.length === 1 ? 'guess' : 'guesses'}!` : `Out of guesses. The word was ${revealedAnswer}.` : message || (attempt ? `Guess ${guesses.length + 1} of ${maxGuesses}` : 'Loading puzzle…')}{scoreNotice ? ` — ${scoreNotice}` : ''}{scoreError ? ' — Score could not be saved.' : ''}</div>
+        <div className={styles.status} role="status">{finished ? won ? `Solved in ${guesses.length} ${guesses.length === 1 ? 'guess' : 'guesses'}!` : `Out of guesses. The word was ${revealedAnswer}.` : message || (attempt ? `Guess ${guesses.length + 1} of ${maxGuesses}` : 'Loading puzzle…')}</div>
         {shareActions && <div className={styles.resultActions}>{shareActions}</div>}
         <div className={styles.keyboard} aria-label="On-screen keyboard" onClick={(event) => {
           // Pointer users can resume typing without Enter activating the last clicked key.
@@ -396,7 +380,6 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
         </div>
         <div className={styles.actions}>
           {infinite && <button className={finished ? styles.primaryButton : styles.textButton} onClick={nextInfinitePuzzle}><RotateCcw size={15} /> {finished ? 'Next puzzle' : 'New puzzle'}</button>}
-          {scoreError && <button className={styles.textButton} onClick={() => { setScoreError(false); setRetryScore((previous) => previous + 1); }}>Retry saving score</button>}
           {!infinite && !attempt && message && <button className={styles.textButton} onClick={() => { setMessage(''); setReload((previous) => previous + 1); }}><RotateCcw size={15} /> Reload puzzle</button>}
         </div>
       </section>

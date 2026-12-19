@@ -10,8 +10,9 @@ import styles from './Footer.module.css';
  * - Fixed floating help bubble button '?'
  *
  * @param {Function} setScreen - State dispatcher to switch between routes
+ * @param {Function} onOpenHelp - Opens the help dialog
  */
-export default function Footer({ setScreen }) {
+export default function Footer({ setScreen, onOpenHelp }) {
     return (
         <>
             {/* Primary Footer Container */}
@@ -29,9 +30,7 @@ export default function Footer({ setScreen }) {
 
                 {/* Project Tagline */}
                 <p className={styles.tagline}>
-                    A little challenge. A sharper mind.
-                    <br />
-                    <small>Train Your Brain</small>
+                    A little puzzle every day.
                 </p>
 
             </footer>
@@ -41,7 +40,8 @@ export default function Footer({ setScreen }) {
                 type="button"
                 className={styles.floatingHelp}
                 aria-label="Open help and rules"
-                onClick={() => setScreen('help')}
+                onClick={(event) => onOpenHelp(event.currentTarget)}
+                aria-haspopup="dialog"
                 title="Help & Rules"
             >
                 ?

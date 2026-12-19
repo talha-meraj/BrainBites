@@ -8,7 +8,6 @@ import Register from './components/sections/Register';
 import PasswordRecovery from './components/sections/PasswordRecovery';
 import Help from './components/sections/Help';
 import Archive from './components/sections/Archive';
-import Leaderboard from './components/sections/Leaderboard';
 import ArchiveGame from './components/sections/ArchiveGame';
 import Heatword from './components/sections/Heatword';
 import WorkspaceDemo from './components/sections/WorkspaceDemo';
@@ -16,7 +15,7 @@ import { dailyCrosswordId } from './data/crosswords';
 import useDailyCompletions from './useDailyCompletions';
 
 const workspaces = {
-    Administrator: ['admin-overview', 'admin-users', 'admin-puzzles', 'admin-audit'],
+    Administrator: ['admin-overview', 'admin-users', 'admin-puzzles'],
     Creator: ['creator-overview', 'creator-puzzles', 'creator-editor', 'creator-feedback'],
     Player: ['player-dashboard'],
     Guest: []
@@ -37,6 +36,8 @@ export default function App() {
     // Current active screen
     const [resetToken, setResetToken] = useState(resetTokenFromLocation);
     const [screen, setScreen] = useState(resetToken ? 'password-recovery' : 'home');
+    const [showHelp, setShowHelp] = useState(false);
+    const helpTrigger = useRef(null);
     const [accountNotice, setAccountNotice] = useState('');
     const [selectedPuzzle, setSelectedPuzzle] = useState(null);
 
@@ -68,6 +69,16 @@ export default function App() {
     const playArchivedPuzzle = (puzzleId) => {
         setSelectedPuzzle(puzzleId);
         setScreen('archive-game');
+    };
+
+    const openHelp = (trigger) => {
+        helpTrigger.current = trigger;
+        setShowHelp(true);
+    };
+
+    const closeHelp = () => {
+        setShowHelp(false);
+        helpTrigger.current?.focus({ preventScroll: true });
     };
 
     const refreshSession = useCallback(async () => {
@@ -190,6 +201,7 @@ export default function App() {
                 theme={theme}
                 toggleTheme={toggleTheme}
                 onLogout={handleLogout}
+                onOpenHelp={openHelp}
                 onOpenWorkspace={() => setScreen(allowedWorkspace[0] ?? 'home')}
                 workspaceScreens={allowedWorkspace}
             />
@@ -200,7 +212,7 @@ export default function App() {
                 {accountNotice && currentScreen === 'login' && <p role="status">{accountNotice}</p>}
 
                 {currentScreen === 'home' && (
-                    <Home setScreen={setScreen} onPlayArchived={playArchivedPuzzle} dailyCompletions={dailyCompletions} />
+                    <Home setScreen={setScreen} dailyCompletions={dailyCompletions} />
                 )}
 
                 {currentScreen === 'login' && (
@@ -216,10 +228,6 @@ export default function App() {
 
                 {currentScreen === 'password-recovery' && (
                     <PasswordRecovery key={resetToken || 'request'} token={resetToken} onReset={exitPasswordRecovery} onBack={() => exitPasswordRecovery()} />
-                )}
-
-                {currentScreen === 'help' && (
-                    <Help setScreen={setScreen} />
                 )}
 
                 {currentScreen === 'archive' && (
@@ -247,10 +255,6 @@ export default function App() {
                     />
                 )}
 
-                {currentScreen === 'leaderboard' && (
-                    <Leaderboard setScreen={setScreen} />
-                )}
-
                 {currentScreen === 'heatword' && (
                     <Heatword
                         key={`daily:${dailyCompletions.heatwordDate}:${user?.id ?? 'guest'}`}
@@ -274,14 +278,14 @@ export default function App() {
                         setScreen={setScreen}
                         refreshSession={refreshSession}
                         user={user}
-                        timeZone={dailyCompletions.timeZone}
                         heatwordFinished={Boolean(dailyCompletions.heatword)}
                     />
                 )}
             </main>
 
             {/* Academic Footer */}
-            <Footer setScreen={setScreen} />
+            <Footer setScreen={setScreen} onOpenHelp={openHelp} />
+            {showHelp && <Help onClose={closeHelp} onRegister={signedIn ? undefined : () => setScreen('register')} />}
         </div>
     );
 }

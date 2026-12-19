@@ -96,7 +96,7 @@ export default function Register({ setScreen }) {
                 </div>
 
                 <p className={styles.formHint}>
-                    Save progress, build a streak, and climb the leaderboard.
+                    Save your Daily results and see your Heatword analytics.
                 </p>
 
                 {/* Frontend Validation Alert */}

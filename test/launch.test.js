@@ -210,18 +210,16 @@ test('launch API flows against a fresh local MongoDB database', async () => {
         assert.equal(localResults.heatword.guessesUsed, 1);
         assert.deepEqual(localResults.crossword, { timeSeconds: 32 });
 
-        const record = () => call('/scores', { method: 'POST', cookie: player, body: { attemptId: attempt.id } });
-        const [saved, retry] = await Promise.all([record(), record()]);
-        assert.equal(saved.data.score._id, retry.data.score._id);
-        assert.equal(saved.data.stats.completedCount, 1);
-        assert.equal((await call('/leaderboard')).data.players[0].completed, 1);
-        await call(`/workspace/admin/scores/${saved.data.score._id}/flag`, { method: 'PATCH', cookie: admin, body: { flagged: true, reason: 'Test moderation' } });
-        assert.equal((await call('/leaderboard')).data.players.length, 0);
-        await call(`/admin/audit/${saved.data.score._id}/flag`, { method: 'PATCH', cookie: admin });
-        assert.equal((await call('/leaderboard')).data.players.length, 1);
+        await call('/scores', { method: 'POST', cookie: player, body: { attemptId: attempt.id }, status: 404 });
+        await call('/leaderboard', { status: 404 });
+        await call('/dashboard/stats', { cookie: player, status: 404 });
+        await call('/workspace/admin/scores', { cookie: admin, status: 404 });
+        await call('/admin/audit', { cookie: admin, status: 404 });
+        assert.equal(await Score.countDocuments(), 0);
 
         await call('/heatword/analytics', { status: 401 });
-        const playerId = saved.data.score.userId;
+        const { data: playerProfile } = await call('/auth/me', { cookie: player });
+        const playerId = playerProfile.user.id;
         const historicalAttempt = {
             rankedKey: `${playerId}:2000-01-02`, userId: playerId, date: '2000-01-02',
             startedAt: new Date('2000-01-02T09:00:00Z'), expiresAt: new Date(Date.now() + 86_400_000),

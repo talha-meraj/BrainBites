@@ -29,19 +29,19 @@ const gameNames = { teaser: 'Daily Brain Teaser', logic: 'Logic Puzzles', memory
 function QuestionGame({ type, items }) {
     const [index, setIndex] = useState(0);
     const [choice, setChoice] = useState(null);
-    const [score, setScore] = useState(0);
+    const [correctCount, setCorrectCount] = useState(0);
     const finished = index === items.length;
     const question = items[index];
     const submit = (value) => {
         if (choice !== null) return;
         setChoice(value);
-        if (value === question.answer) setScore((previous) => previous + 1);
+        if (value === question.answer) setCorrectCount((previous) => previous + 1);
     };
     const next = () => { setIndex((previous) => previous + 1); setChoice(null); };
-    const reset = () => { setIndex(0); setChoice(null); setScore(0); };
+    const reset = () => { setIndex(0); setChoice(null); setCorrectCount(0); };
     return <div className={styles.gamePanel}>
-        {finished ? <div className={styles.result}><h2>Round complete!</h2><p>You answered {score} of {items.length} correctly.</p><button className={styles.primaryButton} onClick={reset}><RotateCcw size={16} /> Play again</button></div> : <>
-            <div className={styles.meta}>QUESTION {index + 1} OF {items.length} <span>Score: {score}</span></div>
+        {finished ? <div className={styles.result}><h2>Round complete!</h2><p>You answered {correctCount} of {items.length} correctly.</p><button className={styles.primaryButton} onClick={reset}><RotateCcw size={16} /> Play again</button></div> : <>
+            <div className={styles.meta}>QUESTION {index + 1} OF {items.length}</div>
             <h2>{question.question}</h2>
             <div className={styles.choiceGrid}>
                 {(type === 'logic' ? [{ label: 'Yes', value: true }, { label: 'No', value: false }] : question.options.map((label, value) => ({ label, value }))).map(({ label, value }) => <button key={label} disabled={choice !== null} className={`${styles.choiceButton} ${choice !== null && value === question.answer ? styles.correct : ''} ${choice === value && value !== question.answer ? styles.incorrect : ''}`} onClick={() => submit(value)}>{label}</button>)}

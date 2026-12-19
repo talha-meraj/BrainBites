@@ -67,8 +67,7 @@ export default function Login({ setScreen, onLogin }) {
                 </h1>
 
                 <p className={styles.asideDesc}>
-                    Sign in to continue saved puzzles, protect your streak,
-                    and see how you rank.
+                    Sign in to revisit Daily results and see your Heatword analytics.
                 </p>
 
                 <div className={styles.asideSketch}>

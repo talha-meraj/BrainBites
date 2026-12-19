@@ -93,8 +93,9 @@ test('Vercel handler serves rewritten API routes with query strings and secure c
             body: { attemptId: attempt.data.id, guess: 'BRAVE', expectedGuesses: 0 }, cookie: session
         });
         assert.equal(win.data.won, true);
-        const score = await call('/api/brainbites?__brainbitesRoute=scores', { body: { attemptId: attempt.data.id }, cookie: session });
-        assert.equal(score.data.stats.completedCount, 1);
+        const analytics = await call('/api/brainbites?__brainbitesRoute=heatword%2Fanalytics', { cookie: session });
+        assert.deepEqual(analytics.data.attempts, [{ date: win.data.date, outcome: 'solved', guessesUsed: 1, maxGuesses: 3, timeSeconds: win.data.timeSeconds }]);
+        assert.equal((await call('/api/brainbites?__brainbitesRoute=scores', { body: { attemptId: attempt.data.id }, cookie: session })).status, 404);
     } finally {
         await new Promise((resolve) => server.close(resolve));
         if (mongoose.connection.name === dbName && mongoose.connection.readyState === 1) await mongoose.connection.dropDatabase();

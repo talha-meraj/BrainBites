@@ -36,11 +36,6 @@
     line-height: 1.5;
 }
 
-.tagline small {
-    color: var(--muted);
-    font-size: 0.6rem;
-}
-
 /* Fixed Floating Help Bubble Button */
 .floatingHelp {
     position: fixed;

@@ -15,7 +15,7 @@ export const DEMO_ACCOUNTS = [
         name: 'player player',
         email: 'player@brainbites.local',
         avatarInitial: 'P',
-        description: 'Solve puzzles, track scores, climb leaderboards.'
+        description: 'Solve daily puzzles and view your Heatword analytics.'
     },
     {
         role: 'Creator',
