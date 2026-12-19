@@ -14,14 +14,17 @@ function HeatwordPreview() {
     </div>;
 }
 
-function CrosswordPreview({ puzzleId }) {
-    const { size, solution } = crosswords[puzzleId];
-    return <div className={styles.crosswordPreview} style={{ gridTemplateColumns: `repeat(${size}, 1fr)` }} aria-hidden="true">
-        {solution.map((cell, index) => <span key={index} className={cell === '#' ? styles.block : undefined} />)}
+function CrosswordIllustration({ type, puzzleId }) {
+    const { size, solution } = crosswords[puzzleId] ?? crosswords[`${type}-crossword`];
+    return <div className={`${styles.crosswordIllustration} ${styles[type]}`} aria-hidden="true">
+        <div className={styles.crosswordBoard} style={{ '--crossword-size': size }}>
+            {solution.map((cell, index) => <span key={index} className={cell === '#' ? styles.block : undefined} />)}
+        </div>
     </div>;
 }
 
-function DailyPuzzleCard({ title, description, result, preview, onPlay, onPractice, disabled = false }) {
+function DailyPuzzleCard({ title, description, result, preview, illustration, onPlay, onPractice, disabled = false }) {
+    const className = illustration ? `${styles.card} ${styles.crosswordCard}` : styles.card;
     const actions = <div className={styles.actions}>
         <Button size="small" onClick={onPlay} disabled={disabled}>
             {result ? `View ${title} result` : `Play ${title}`} <ArrowRight size={15} aria-hidden="true" />
@@ -31,12 +34,14 @@ function DailyPuzzleCard({ title, description, result, preview, onPlay, onPracti
         </button>}
     </div>;
 
-    if (result) return <CompletedPuzzleComponent title={title} result={result} className={styles.card}>
+    if (result) return <CompletedPuzzleComponent title={title} result={result} className={className}>
+        {illustration}
         {preview}
         {actions}
     </CompletedPuzzleComponent>;
 
-    return <article className={styles.card} aria-label={title}>
+    return <article className={className} aria-label={title}>
+        {illustration}
         <h2>{title}</h2>
         <p>{description}</p>
         {preview}
@@ -63,9 +68,8 @@ export default function Home({ setScreen, dailyCompletions }) {
                     title={`Daily ${title}`}
                     description={`Fill a ${size}×${size} grid using the Across and Down clues. A new puzzle unlocks at local midnight.`}
                     result={dailyCompletions.crosswords[type]}
-                    preview={puzzleId
-                        ? <CrosswordPreview puzzleId={puzzleId} />
-                        : <p role="status">{dailyCompletions.crosswordLoadError || 'Loading today’s crossword…'}</p>}
+                    illustration={<CrosswordIllustration type={type} puzzleId={puzzleId} />}
+                    preview={!puzzleId && <p role="status">{dailyCompletions.crosswordLoadError || 'Loading today’s crossword…'}</p>}
                     disabled={!puzzleId}
                     onPlay={() => setScreen(screen)}
                 />;

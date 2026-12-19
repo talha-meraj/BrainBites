@@ -55,14 +55,10 @@
     max-width: 32ch;
 }
 
-.heatPreview,
-.crosswordPreview {
+.heatPreview {
     padding: 6px;
     border: 1px solid var(--ink);
     background: var(--surface);
-}
-
-.heatPreview {
     display: flex;
     gap: 5px;
 }
@@ -83,21 +79,61 @@
 .cold { background: var(--heat-far); }
 .heatPreview .present { background: var(--heat-present); color: #181818; }
 
-.crosswordPreview {
+.crosswordCard {
+    min-height: clamp(245px, 28vw, 310px);
+}
+
+.crosswordIllustration {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    mask-image: linear-gradient(to right, transparent 25%, rgb(0 0 0 / .2) 48%, #000 78%);
+}
+
+.crosswordBoard {
+    position: absolute;
+    top: var(--crossword-top);
+    right: var(--crossword-right);
     display: grid;
-    gap: 1px;
-    padding: 1px;
-    background: var(--ink);
+    grid-template-columns: repeat(var(--crossword-size), var(--crossword-cell));
+    grid-auto-rows: var(--crossword-cell);
+    border-top: 2px solid currentColor;
+    border-left: 2px solid currentColor;
+    color: var(--ink);
+    opacity: .34;
+    transform: translateY(-50%) rotate(var(--crossword-tilt));
 }
 
-.crosswordPreview span {
-    width: 14px;
-    height: 14px;
-    background: var(--surface);
+.crosswordBoard span {
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
 }
 
-.crosswordPreview .block {
-    background: var(--ink);
+.crosswordBoard .block {
+    background: color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.mini {
+    --crossword-cell: clamp(35px, 4.2vw, 50px);
+    --crossword-top: 52%;
+    --crossword-right: -58px;
+    --crossword-tilt: -34deg;
+}
+
+.midi {
+    --crossword-cell: clamp(25px, 3vw, 36px);
+    --crossword-top: 67%;
+    --crossword-right: -40px;
+    --crossword-tilt: -24deg;
+}
+
+.large {
+    --crossword-cell: clamp(17px, 2.15vw, 26px);
+    --crossword-top: 26%;
+    --crossword-right: -42px;
+    --crossword-tilt: -37deg;
 }
 
 .actions {
@@ -106,6 +142,11 @@
     align-items: center;
     gap: 12px;
     margin-top: auto;
+}
+
+.actions button {
+    max-width: 100%;
+    white-space: normal;
 }
 
 .practice {
@@ -124,4 +165,7 @@
 @media (max-width: 660px) {
     .home { width: calc(100% - 28px); }
     .dailyGrid { grid-template-columns: 1fr; }
+    .crosswordIllustration {
+        mask-image: linear-gradient(to right, transparent 25%, rgb(0 0 0 / .15) 45%, #000 85%);
+    }
 }
