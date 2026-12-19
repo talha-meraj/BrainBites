@@ -1,6 +1,6 @@
 export const heatwordMaxGuesses = 3;
 export const alphabetDistance = (a, b) => Math.abs(a.charCodeAt(0) - b.charCodeAt(0));
-export const heatwordRevealStepMs = 230;
+export const heatwordRevealStepMs = 330;
 
 export function scheduleHeatwordReveal(letterCount, onReveal, onComplete) {
     let revealed = 0;

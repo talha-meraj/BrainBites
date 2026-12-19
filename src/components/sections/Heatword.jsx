@@ -241,7 +241,7 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
     setGuess('');
     setMessage('');
 
-    if (newGuess && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (newGuess) {
       const rowIndex = result.guesses.length - 1;
       const letterCount = result.guesses[rowIndex].word.length;
       setReveal({ rowIndex, revealed: 0 });
