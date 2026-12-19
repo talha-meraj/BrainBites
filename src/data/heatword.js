@@ -1,5 +1,21 @@
 export const heatwordMaxGuesses = 3;
 export const alphabetDistance = (a, b) => Math.abs(a.charCodeAt(0) - b.charCodeAt(0));
+export const heatwordRevealStepMs = 230;
+
+export function scheduleHeatwordReveal(letterCount, onReveal, onComplete) {
+    let revealed = 0;
+    let timer;
+
+    function revealNext() {
+        revealed += 1;
+        onReveal(revealed);
+        // Give the final tile time to animate before enabling the next guess.
+        timer = setTimeout(revealed < letterCount ? revealNext : onComplete, heatwordRevealStepMs);
+    }
+
+    timer = setTimeout(revealNext, heatwordRevealStepMs);
+    return () => clearTimeout(timer);
+}
 
 // Apply duplicate-letter accounting before adding the alphabetical heat hints.
 export function gradeGuess(guess, answer) {

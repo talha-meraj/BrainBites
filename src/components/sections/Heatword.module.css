@@ -82,6 +82,17 @@
    color: var(--ink)
 }
 
+@media (prefers-reduced-motion: no-preference) {
+   .tileReveal {
+      animation: tile-reveal 180ms ease-out both;
+   }
+}
+
+@keyframes tile-reveal {
+   from { transform: perspective(240px) rotateX(-70deg); }
+   to { transform: perspective(240px) rotateX(0); }
+}
+
 .exact {
    background: #4f8158 !important;
    color: #fff !important
@@ -177,6 +188,11 @@
 
 .actions:empty {
    display: none;
+}
+
+.actions button:disabled {
+   opacity: .6;
+   cursor: default;
 }
 
 .resultActions {

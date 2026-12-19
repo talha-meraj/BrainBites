@@ -4,7 +4,7 @@ import { ArrowLeft, Check, Copy, HelpCircle, RotateCcw } from 'lucide-react';
 import Modal from '../common/Modal';
 import PuzzleVictory, { usePuzzleVictory } from '../common/PuzzleVictory';
 import CompletedPuzzleComponent from '../common/CompletedPuzzleComponent';
-import { alphabetDistance, gradeGuess, heatwordMaxGuesses } from '../../data/heatword';
+import { alphabetDistance, gradeGuess, heatwordMaxGuesses, scheduleHeatwordReveal } from '../../data/heatword';
 import createHeatwordShareImage from '../../data/heatwordShareImage';
 import HeatwordAnalytics from './HeatwordAnalytics';
 import styles from './Heatword.module.css';
@@ -127,6 +127,13 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
   const [guess, setGuess] = useState('');
   const { maxGuesses = heatwordMaxGuesses, guesses = [], won = false, finished = false, answer: revealedAnswer } = attempt ?? {};
   const [submitting, setSubmitting] = useState(false);
+  const [reveal, setReveal] = useState(null);
+  const inputLock = useRef(false);
+  const cancelReveal = useRef(null);
+  const submissionController = useRef(null);
+  const revealing = reveal !== null;
+  const roundComplete = finished && !revealing;
+  const keyboardDisabled = !attempt || finished || submitting || revealing;
   const [message, setMessage] = useState('');
   const [showHelp, setShowHelp] = useState(false);
   const [showAnalytics, setShowAnalytics] = useState(false);
@@ -194,7 +201,12 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
     else event.currentTarget.blur();
   };
   const { victory, celebrate, resetVictory, closeVictory, elapsedSeconds } = usePuzzleVictory('heatword', playerId, { persist: !infinite });
-  const summary = victory ?? lossSummary;
+  const summary = revealing ? null : victory ?? lossSummary;
+
+  useEffect(() => () => {
+    cancelReveal.current?.();
+    submissionController.current?.abort();
+  }, []);
 
   useEffect(() => {
     if (infinite || guestResultOnly) return;
@@ -222,12 +234,42 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
     else setLossSummary({ phrase: 'Complete', won: false, guesses: guessesUsed, timeSeconds: result.timeSeconds });
   };
 
+  const applyGuessResult = (result) => {
+    const matchesGuess = result.guesses.at(-1)?.word === guess;
+    const newGuess = matchesGuess && result.guesses.length > guesses.length;
+    setAttempt(result);
+    setGuess('');
+    setMessage('');
+
+    if (newGuess && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const rowIndex = result.guesses.length - 1;
+      const letterCount = result.guesses[rowIndex].word.length;
+      setReveal({ rowIndex, revealed: 0 });
+      cancelReveal.current = scheduleHeatwordReveal(
+        letterCount,
+        revealed => setReveal({ rowIndex, revealed }),
+        () => {
+          if (result.finished) setShowHelp(false);
+          setReveal(null);
+          inputLock.current = false;
+          cancelReveal.current = null;
+        }
+      );
+    } else {
+      inputLock.current = false;
+    }
+
+    // Record the result immediately, while keeping its summary hidden until the tiles are revealed.
+    if (matchesGuess) showRoundSummary(result);
+  };
+
   const submit = async () => {
-    if (!attempt || finished || submitting) return;
+    if (!attempt || finished || inputLock.current) return;
     if (guess.length !== 5) {
       setMessage('Enter five letters to submit your guess.');
       return;
     }
+    inputLock.current = true;
 
     if (infinite) {
       const wonRound = guess === attempt.solution;
@@ -241,40 +283,42 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
         answer: finishedRound ? attempt.solution : null,
         timeSeconds: finishedRound ? elapsedSeconds() : null
       };
-      setAttempt(result);
-      setGuess('');
-      setMessage('');
-      showRoundSummary(result);
+      applyGuessResult(result);
       return;
     }
 
+    const controller = new AbortController();
+    submissionController.current = controller;
     setSubmitting(true);
     try {
       const data = await requestJson('/heatword/guess', {
         method: 'POST',
         body: { guess, attemptId: attempt.id, expectedGuesses: guesses.length, timeZone },
+        signal: controller.signal,
       });
-      setAttempt(data);
-      setGuess('');
-      setMessage('');
-      if (data.guesses.at(-1)?.word === guess) showRoundSummary(data);
+      if (!controller.signal.aborted) applyGuessResult(data);
     } catch (error) {
-      setMessage(error.message);
+      if (!controller.signal.aborted) {
+        inputLock.current = false;
+        setMessage(error.message);
+      }
     } finally {
-      setSubmitting(false);
+      if (!controller.signal.aborted) setSubmitting(false);
+      if (submissionController.current === controller) submissionController.current = null;
     }
   };
 
   const input = (letter) => {
-    if (attempt && !finished && !submitting) {
+    if (attempt && !finished && !inputLock.current) {
       setGuess((previous) => (previous + letter).slice(0, 5));
       setMessage('');
     }
   };
   const erase = () => {
-    if (!finished && !submitting) setGuess((previous) => previous.slice(0, -1));
+    if (attempt && !finished && !inputLock.current) setGuess((previous) => previous.slice(0, -1));
   };
   const nextInfinitePuzzle = () => {
+    if (inputLock.current) return;
     setAttempt((previous) => infiniteAttempt(previous.solution));
     setGuess('');
     setMessage('');
@@ -284,7 +328,7 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
 
   useEffect(() => {
     const handler = (event) => {
-      if (finished || summary || showHelp || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
+      if (roundComplete || summary || showHelp || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey ||
           event.target?.closest?.('input, textarea, select, [contenteditable], dialog[open], [aria-modal="true"]')) return;
       if (/^[a-z]$/i.test(event.key)) { event.preventDefault(); input(event.key.toUpperCase()); }
       else if (event.key === 'Backspace') { event.preventDefault(); erase(); }
@@ -299,12 +343,17 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
 
   const keyboardColors = {};
   const priority = { cold: 0, warm: 1, hot: 2, present: 3, 'present-warm': 4, 'present-hot': 5, exact: 6 };
-  guesses.forEach(({ word, colors }) => [...word].forEach((letter, index) => {
+  guesses.forEach(({ word, colors }, rowIndex) => [...word].forEach((letter, index) => {
+    if (reveal?.rowIndex === rowIndex && index >= reveal.revealed) return;
     const color = colors[index];
     if (!keyboardColors[letter] || priority[color] > priority[keyboardColors[letter]]) keyboardColors[letter] = color;
   }));
 
-  const rows = [...guesses.map((entry) => [...entry.word].map((letter, i) => ({ letter, color: entry.colors[i] })))];
+  const rows = guesses.map((entry, rowIndex) => [...entry.word].map((letter, i) => {
+    const revealingRow = reveal?.rowIndex === rowIndex;
+    const visible = !revealingRow || i < reveal.revealed;
+    return { letter, color: visible ? entry.colors[i] : 'empty', animated: revealingRow && visible };
+  }));
   if (!finished && rows.length < maxGuesses) rows.push(Array.from({ length: 5 }, (_, i) => ({ letter: guess[i] || '', color: 'empty' })));
   while (rows.length < maxGuesses) rows.push(Array.from({ length: 5 }, () => ({ letter: '', color: 'empty' })));
   const puzzleLabel = infinite ? title : `Daily · ${attempt?.date ?? puzzleDate}`;
@@ -317,7 +366,7 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
     }}>
     {playerId ? 'View Analytics' : 'Register to get statistics'}
   </button>;
-  const shareActions = finished && <HeatwordShare result={shareResult} allowSolution={infinite}>
+  const shareActions = roundComplete && <HeatwordShare result={shareResult} allowSolution={infinite}>
     {!infinite && analyticsButton}
   </HeatwordShare>;
 
@@ -339,7 +388,7 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
     <header className={styles.sectionTitle}>
       <div><span className={styles.eyebrow}>WORD GAME</span><h1>{title}</h1><p>{infinite ? 'Play as many rounds as you like. Results stay in this round.' : `${maxGuesses} guesses. A new puzzle at local midnight.`}</p></div>
       <div className={styles.headerActions}>
-        {(infinite || finished) && <button type="button" className={styles.textButton} onClick={() => setScreen(infinite ? 'heatword' : 'heatword-infinite')}>
+        {(infinite || roundComplete) && <button type="button" className={styles.textButton} onClick={() => setScreen(infinite ? 'heatword' : 'heatword-infinite')}>
           {infinite ? 'Daily Heatword' : 'Infinite Heatword'}
         </button>}
         <button type="button" className={styles.textButton} onClick={() => setShowHelp(true)}><HelpCircle size={16} /> How to play</button>
@@ -362,24 +411,24 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
           </div>
           <small className={styles.alphabetHint}>Hover or tap a letter: green = selected · red = ±1 · purple = ±2–5. Tap again to clear.</small>
         </div>
-        <div className={styles.board} role="grid" aria-label={`${maxGuesses} five-letter guesses`}>
+        <div className={styles.board} role="grid" aria-label={`${maxGuesses} five-letter guesses`} aria-busy={revealing}>
           {rows.map((row, rowIndex) => <div className={styles.boardRow} role="row" key={rowIndex}>
-            {row.map(({ letter, color }, colIndex) => <div role="gridcell" key={colIndex} aria-label={`Row ${rowIndex + 1}, letter ${colIndex + 1}: ${letter || 'empty'}${color !== 'empty' ? `, ${color}` : ''}`} className={`${styles.tile} ${styles[color]}`}>{letter}</div>)}
+            {row.map(({ letter, color, animated }, colIndex) => <div role="gridcell" key={colIndex} aria-label={`Row ${rowIndex + 1}, letter ${colIndex + 1}: ${letter || 'empty'}${color !== 'empty' ? `, ${color}` : ''}`} className={`${styles.tile} ${styles[color]}${animated ? ` ${styles.tileReveal}` : ''}`}>{letter}</div>)}
           </div>)}
         </div>
-        <div className={styles.status} role="status">{finished ? won ? `Solved in ${guesses.length} ${guesses.length === 1 ? 'guess' : 'guesses'}!` : `Out of guesses. The word was ${revealedAnswer}.` : message || (attempt ? `Guess ${guesses.length + 1} of ${maxGuesses}` : 'Loading puzzle…')}</div>
+        <div className={styles.status} role="status">{revealing ? 'Revealing guess…' : submitting ? 'Checking guess…' : finished ? won ? `Solved in ${guesses.length} ${guesses.length === 1 ? 'guess' : 'guesses'}!` : `Out of guesses. The word was ${revealedAnswer}.` : message || (attempt ? `Guess ${guesses.length + 1} of ${maxGuesses}` : 'Loading puzzle…')}</div>
         {shareActions && <div className={styles.resultActions}>{shareActions}</div>}
         <div className={styles.keyboard} aria-label="On-screen keyboard" onClick={(event) => {
           // Pointer users can resume typing without Enter activating the last clicked key.
           if (event.detail > 0) event.target.closest('button')?.blur();
         }}>
           {KEY_ROWS.map((row) => <div className={styles.keyboardRow} key={row}>
-            {[...row].map((letter) => <button key={letter} disabled={!attempt || finished || submitting} type="button" onClick={() => input(letter)} className={`${styles.key} ${keyboardColors[letter] ? styles[keyboardColors[letter]] : ''}`}>{letter}</button>)}
+            {[...row].map((letter) => <button key={letter} disabled={keyboardDisabled} type="button" onClick={() => input(letter)} className={`${styles.key} ${keyboardColors[letter] ? styles[keyboardColors[letter]] : ''}`}>{letter}</button>)}
           </div>)}
-          <div className={styles.keyboardRow}><button className={styles.wideKey} onClick={submit} disabled={!attempt || finished || submitting}>ENTER</button><button className={styles.wideKey} onClick={erase} disabled={!attempt || finished || submitting}>DELETE</button></div>
+          <div className={styles.keyboardRow}><button className={styles.wideKey} onClick={submit} disabled={keyboardDisabled}>ENTER</button><button className={styles.wideKey} onClick={erase} disabled={keyboardDisabled}>DELETE</button></div>
         </div>
         <div className={styles.actions}>
-          {infinite && <button className={finished ? styles.primaryButton : styles.textButton} onClick={nextInfinitePuzzle}><RotateCcw size={15} /> {finished ? 'Next puzzle' : 'New puzzle'}</button>}
+          {infinite && <button className={roundComplete ? styles.primaryButton : styles.textButton} onClick={nextInfinitePuzzle} disabled={revealing}><RotateCcw size={15} /> {roundComplete ? 'Next puzzle' : 'New puzzle'}</button>}
           {!infinite && !attempt && message && <button className={styles.textButton} onClick={() => { setMessage(''); setReload((previous) => previous + 1); }}><RotateCcw size={15} /> Reload puzzle</button>}
         </div>
       </section>
