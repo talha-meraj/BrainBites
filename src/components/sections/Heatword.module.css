@@ -63,7 +63,10 @@
 .board {
    display: grid;
    gap: 6px;
-   margin-bottom: 16px
+   margin-bottom: 16px;
+   -webkit-user-select: none;
+   user-select: none;
+   -webkit-touch-callout: none;
 }
 
 .boardRow {
