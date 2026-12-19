@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Check, RotateCcw } from 'lucide-react';
+import { Check, Clock, RotateCcw } from 'lucide-react';
 import PuzzleVictory, { usePuzzleVictory } from '../common/PuzzleVictory';
-import CompletedPuzzleComponent from '../common/CompletedPuzzleComponent';
 import archiveStyles from './ArchiveGame.module.css';
 import styles from './MiniCrossword.module.css';
 
@@ -145,13 +144,16 @@ export default function CrosswordGame({ puzzle, playerId, completion, onComplete
     const [selected, setSelected] = useState(firstCell);
     const [direction, setDirection] = useState('Across');
     const [checked, setChecked] = useState(false);
+    const [localSolveTime, setLocalSolveTime] = useState(null);
     const { victory, celebrate, resetVictory, closeVictory, elapsedSeconds } = usePuzzleVictory('crossword', playerId);
     const inputs = useRef([]);
     const matchingEntries = entries.filter(({ cells }) => cells.includes(selected));
     const activeEntry = matchingEntries.find((entry) => entry.direction === direction) ?? matchingEntries[0];
-    const mistakes = letters.filter((letter, index) => letter && letter !== solution[index]).length;
+    const displayedLetters = completion ? solution : letters;
+    const mistakes = displayedLetters.filter((letter, index) => letter && letter !== solution[index]).length;
     const isSolved = (grid) => solution.every((letter, index) => letter === '#' || grid[index] === letter);
-    const solved = isSolved(letters);
+    const solved = isSolved(displayedLetters);
+    const solveTime = completion?.timeSeconds ?? localSolveTime;
 
     function focusCell(index) {
         if (index === undefined) return;
@@ -160,12 +162,14 @@ export default function CrosswordGame({ puzzle, playerId, completion, onComplete
     }
 
     function updateLetter(index, letter) {
+        if (solved) return;
         const nextLetters = letters.map((value, position) => position === index ? letter : value);
         setLetters(nextLetters);
         setChecked(false);
         if (!letter) return;
         if (isSolved(nextLetters)) {
             const timeSeconds = elapsedSeconds();
+            setLocalSolveTime(timeSeconds);
             celebrate(undefined, timeSeconds);
             onComplete?.(timeSeconds, nextLetters.map((value, position) => solution[position] === '#' ? '#' : value).join(''));
             return;
@@ -206,23 +210,27 @@ export default function CrosswordGame({ puzzle, playerId, completion, onComplete
     }
 
     function reset() {
+        if (completion || (solved && onComplete)) return;
         setLetters(emptyGrid());
         setDirection('Across');
         setChecked(false);
+        setLocalSolveTime(null);
         resetVictory();
         focusCell(firstCell);
     }
 
     function selectClue(entry) {
         setDirection(entry.direction);
-        focusCell(entry.cells.find((index) => !letters[index]) ?? entry.start);
-    }
-
-    if (completion && !victory) {
-        return <CompletedPuzzleComponent title={puzzle.title} result={completion} />;
+        focusCell(entry.cells.find((index) => !displayedLetters[index]) ?? entry.start);
     }
 
     return <div className={`${archiveStyles.gamePanel} ${styles.panel}`} style={{ '--grid-size': size, '--board-width': `${Math.min(size * 68, 510)}px` }}>
+        {solved && <div className={styles.completionSummary} role="status">
+            <span className={styles.completionLabel}><Check size={18} aria-hidden="true" /> {completion ? 'Completed today' : 'Crossword solved!'}</span>
+            {solveTime != null && <span className={styles.solveTime}>
+                <Clock size={16} aria-hidden="true" /> Solve time <strong>{Math.floor(solveTime / 60)}:{String(solveTime % 60).padStart(2, '0')}</strong>
+            </span>}
+        </div>}
         <p className={styles.activeClue} id="mini-crossword-clue" aria-live="polite">
             <strong>{activeEntry.number} {activeEntry.direction}</strong> {activeEntry.clue}
         </p>
@@ -242,7 +250,7 @@ export default function CrosswordGame({ puzzle, playerId, completion, onComplete
                                 autoComplete="off"
                                 spellCheck={false}
                                 tabIndex={index === selected ? 0 : -1}
-                                value={letters[index]}
+                                value={displayedLetters[index]}
                                 readOnly={solved}
                                 onFocus={(event) => { setSelected(index); event.currentTarget.select(); }}
                                 onClick={(event) => event.currentTarget.select()}
@@ -257,7 +265,9 @@ export default function CrosswordGame({ puzzle, playerId, completion, onComplete
                         </div>
                     ))}
                 </div>
-                <p className={styles.instructions}>Choose a clue or tap a square to type. Arrow keys switch direction or move within a word. Backspace on an empty square moves back.</p>
+                <p className={styles.instructions}>{solved
+                    ? 'Choose a clue or tap a square to review your completed crossword.'
+                    : 'Choose a clue or tap a square to type. Arrow keys switch direction or move within a word. Backspace on an empty square moves back.'}</p>
             </div>
             <div className={styles.clueLists}>
                 {['Across', 'Down'].map((heading) => <CrosswordClueList key={heading} heading={heading}
@@ -265,10 +275,9 @@ export default function CrosswordGame({ puzzle, playerId, completion, onComplete
                     activeEntry={activeEntry.direction === heading ? activeEntry : null} onSelect={selectClue} />)}
             </div>
         </div>
-        <button type="button" className={archiveStyles.primaryButton} onClick={() => setChecked(true)} disabled={solved || !letters.some(Boolean)}><Check size={16} /> Check puzzle</button>
-        {!completion && <button type="button" className={archiveStyles.secondaryButton} onClick={reset}><RotateCcw size={16} /> Start over</button>}
+        {!solved && <button type="button" className={archiveStyles.primaryButton} onClick={() => setChecked(true)} disabled={!letters.some(Boolean)}><Check size={16} /> Check puzzle</button>}
+        {!completion && (!solved || !onComplete) && <button type="button" className={archiveStyles.secondaryButton} onClick={reset}><RotateCcw size={16} /> Start over</button>}
         <div role="status">
-            {solved && <p className={archiveStyles.feedback}>Crossword solved!</p>}
             {!solved && checked && <p className={archiveStyles.feedback}>{mistakes ? `${mistakes} ${mistakes === 1 ? 'letter needs' : 'letters need'} another look.` : 'The letters you’ve filled in are correct.'}</p>}
         </div>
         <PuzzleVictory puzzle={puzzle.title} victory={victory} onClose={closeVictory} />
