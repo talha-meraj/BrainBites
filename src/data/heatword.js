@@ -1,6 +1,8 @@
 export const heatwordMaxGuesses = 3;
 export const alphabetDistance = (a, b) => Math.abs(a.charCodeAt(0) - b.charCodeAt(0));
-export const heatwordRevealStepMs = 1100;
+export const heatwordRevealDurationMs = 1000;
+export const heatwordRevealStepMs = 750;
+export const heatwordRevealSettleMs = 80;
 
 export function scheduleHeatwordReveal(letterCount, onReveal, onComplete) {
     let revealed = 0;
@@ -13,7 +15,8 @@ export function scheduleHeatwordReveal(letterCount, onReveal, onComplete) {
         else timer = setTimeout(revealNext, heatwordRevealStepMs);
     }
 
-    timer = setTimeout(revealNext, heatwordRevealStepMs);
+    // The letters start on a stagger, but the first result waits for a full flip.
+    timer = setTimeout(revealNext, heatwordRevealDurationMs + heatwordRevealSettleMs);
     return () => clearTimeout(timer);
 }
 

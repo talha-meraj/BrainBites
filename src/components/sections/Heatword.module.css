@@ -94,7 +94,6 @@
    position: relative;
    width: 100%;
    height: 100%;
-   animation: tile-fade 1000ms cubic-bezier(.62, 0, .38, 1) both;
 }
 
 .tileFace {
@@ -106,12 +105,12 @@
    background: var(--surface);
 }
 
-.tileFront {
-   display: none;
+.tileBack {
+   animation: tile-fade var(--tile-reveal-duration) cubic-bezier(.62, 0, .38, 1) var(--tile-reveal-delay) both;
 }
 
 @keyframes tile-fade {
-   from { opacity: .45; }
+   from { opacity: 0; }
    to { opacity: 1; }
 }
 
@@ -122,7 +121,7 @@
 
    .tileFlip {
       transform-style: preserve-3d;
-      animation-name: tile-reveal;
+      animation: tile-reveal var(--tile-reveal-duration) cubic-bezier(.62, 0, .38, 1) var(--tile-reveal-delay) both;
    }
 
    .tileFace {
@@ -130,12 +129,9 @@
       backface-visibility: hidden;
    }
 
-   .tileFront {
-      display: grid;
-   }
-
    .tileBack {
       transform: rotateY(180deg);
+      animation: none;
    }
 }
 

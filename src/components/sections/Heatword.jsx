@@ -4,7 +4,9 @@ import { ArrowLeft, Check, Copy, HelpCircle, RotateCcw } from 'lucide-react';
 import Modal from '../common/Modal';
 import PuzzleVictory, { usePuzzleVictory } from '../common/PuzzleVictory';
 import CompletedPuzzleComponent from '../common/CompletedPuzzleComponent';
-import { alphabetDistance, gradeGuess, heatwordMaxGuesses, scheduleHeatwordReveal } from '../../data/heatword';
+import {
+  alphabetDistance, gradeGuess, heatwordMaxGuesses, heatwordRevealDurationMs, heatwordRevealStepMs, scheduleHeatwordReveal
+} from '../../data/heatword';
 import createHeatwordShareImage from '../../data/heatwordShareImage';
 import HeatwordAnalytics from './HeatwordAnalytics';
 import styles from './Heatword.module.css';
@@ -352,8 +354,12 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
   const rows = guesses.map((entry, rowIndex) => [...entry.word].map((letter, i) => {
     const revealingRow = reveal?.rowIndex === rowIndex;
     const visible = !revealingRow || i < reveal.revealed;
-    const flipping = revealingRow && i === reveal.revealed;
-    return { letter, color: visible ? entry.colors[i] : 'empty', revealColor: flipping ? entry.colors[i] : null };
+    return {
+      letter,
+      color: visible ? entry.colors[i] : 'empty',
+      revealColor: visible ? null : entry.colors[i],
+      revealDelay: i * heatwordRevealStepMs
+    };
   }));
   if (!finished && rows.length < maxGuesses) rows.push(Array.from({ length: 5 }, (_, i) => ({ letter: guess[i] || '', color: 'empty' })));
   while (rows.length < maxGuesses) rows.push(Array.from({ length: 5 }, () => ({ letter: '', color: 'empty' })));
@@ -412,14 +418,15 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
           </div>
           <small className={styles.alphabetHint}>Hover or tap a letter: green = selected · red = ±1 · purple = ±2–5. Tap again to clear.</small>
         </div>
-        <div className={styles.board} role="grid" aria-label={`${maxGuesses} five-letter guesses`} aria-busy={revealing}>
+        <div className={styles.board} role="grid" aria-label={`${maxGuesses} five-letter guesses`} aria-busy={revealing}
+          style={{ '--tile-reveal-duration': `${heatwordRevealDurationMs}ms` }}>
           {rows.map((row, rowIndex) => <div className={styles.boardRow} role="row" key={rowIndex}>
-            {row.map(({ letter, color, revealColor }, colIndex) => (
+            {row.map(({ letter, color, revealColor, revealDelay }, colIndex) => (
               <div role="gridcell" key={colIndex}
                 aria-label={`Row ${rowIndex + 1}, letter ${colIndex + 1}: ${letter || 'empty'}${color !== 'empty' ? `, ${color}` : ''}`}
                 className={`${styles.tile} ${revealColor ? styles.flippingTile : styles[color]}`}>
-                {revealColor ? <div className={styles.tileFlip} aria-hidden="true">
-                  <span className={`${styles.tileFace} ${styles.tileFront}`}>{letter}</span>
+                {revealColor ? <div className={styles.tileFlip} aria-hidden="true" style={{ '--tile-reveal-delay': `${revealDelay}ms` }}>
+                  <span className={styles.tileFace}>{letter}</span>
                   <span className={`${styles.tileFace} ${styles.tileBack} ${styles[revealColor]}`}>{letter}</span>
                 </div> : letter}
               </div>
