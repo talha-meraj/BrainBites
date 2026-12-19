@@ -1,7 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import Button from '../common/Button';
 import CompletedPuzzleComponent from '../common/CompletedPuzzleComponent';
-import { crosswords, dailyCrosswordId } from '../../data/crosswords';
+import { crosswords } from '../../data/crosswords';
 import styles from './Home.module.css';
 
 function HeatwordPreview() {
@@ -14,16 +14,16 @@ function HeatwordPreview() {
     </div>;
 }
 
-function CrosswordPreview() {
-    const { size, solution } = crosswords[dailyCrosswordId];
+function CrosswordPreview({ puzzleId }) {
+    const { size, solution } = crosswords[puzzleId];
     return <div className={styles.crosswordPreview} style={{ gridTemplateColumns: `repeat(${size}, 1fr)` }} aria-hidden="true">
         {solution.map((cell, index) => <span key={index} className={cell === '#' ? styles.block : undefined} />)}
     </div>;
 }
 
-function DailyPuzzleCard({ title, description, result, preview, onPlay, onPractice }) {
+function DailyPuzzleCard({ title, description, result, preview, onPlay, onPractice, disabled = false }) {
     const actions = <div className={styles.actions}>
-        <Button size="small" onClick={onPlay}>
+        <Button size="small" onClick={onPlay} disabled={disabled}>
             {result ? `View ${title} result` : `Play ${title}`} <ArrowRight size={15} aria-hidden="true" />
         </Button>
         {result && onPractice && <button type="button" className={styles.practice} onClick={onPractice}>
@@ -58,9 +58,12 @@ export default function Home({ setScreen, dailyCompletions }) {
             />
             <DailyPuzzleCard
                 title="Daily Crossword"
-                description="Fill a 5×5 grid using the Across and Down clues."
+                description="Fill a 5×5 grid using the Across and Down clues. A new puzzle unlocks at local midnight."
                 result={dailyCompletions.crossword}
-                preview={<CrosswordPreview />}
+                preview={dailyCompletions.crosswordId
+                    ? <CrosswordPreview puzzleId={dailyCompletions.crosswordId} />
+                    : <p role="status">{dailyCompletions.crosswordLoadError || 'Loading today’s crossword…'}</p>}
+                disabled={!dailyCompletions.crosswordId}
                 onPlay={() => setScreen('daily-crossword')}
             />
         </div>

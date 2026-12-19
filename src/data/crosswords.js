@@ -1,3 +1,5 @@
+import dailyMiniCrosswords from './dailyMiniCrosswords.js';
+
 function buildCrossword(title, rows, clues) {
     const size = rows.length;
     const solution = [...rows.join('')];
@@ -29,9 +31,38 @@ function buildCrossword(title, rows, clues) {
     return { title, size, solution, numbers, entries: [...across, ...down] };
 }
 
-export const dailyCrosswordId = 'mini-crossword';
+const dailyCrosswordIds = Object.keys(dailyMiniCrosswords);
+const dailySalt = 'talhamarwan';
+const dayMs = 86_400_000;
+
+async function hashDate(date) {
+    const saltedDate = new TextEncoder().encode(`${date}:${dailySalt}`);
+    const hash = await globalThis.crypto.subtle.digest('SHA-256', saltedDate);
+    return new DataView(hash).getUint32(0);
+}
+
+export async function getDailyCrosswordId(date) {
+    const day = Math.floor(Date.parse(date) / dayMs);
+    const cycleLength = dailyCrosswordIds.length;
+    const cycleStart = Math.floor(day / cycleLength) * cycleLength;
+    const parity = Math.abs(day % 2);
+    const pool = dailyCrosswordIds.filter((_, index) => index % 2 === parity);
+
+    // Alternate layout pools and hash each date into the remaining puzzles for this cycle.
+    // This serves every puzzle once per cycle and avoids repeats across consecutive dates.
+    let selected;
+    for (let current = cycleStart + parity; current <= day; current += 2) {
+        const currentDate = new Date(current * dayMs).toISOString().slice(0, 10);
+        const index = (await hashDate(currentDate)) % pool.length;
+        [selected] = pool.splice(index, 1);
+    }
+    return selected;
+}
 
 export const crosswords = {
+    ...Object.fromEntries(Object.entries(dailyMiniCrosswords).map(([id, { rows, clues }]) => [
+        id, buildCrossword('Mini Crossword', rows, clues),
+    ])),
     'mini-crossword': buildCrossword('Mini Crossword', ['CAT##', 'ORE##', 'WENCH', '##EGO', '##TIE'], {
         CAT: 'Pet that might purr on your lap',
         ORE: 'Rock mined for its metal',

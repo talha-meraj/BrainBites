@@ -11,7 +11,6 @@ import Archive from './components/sections/Archive';
 import ArchiveGame from './components/sections/ArchiveGame';
 import Heatword from './components/sections/Heatword';
 import WorkspaceDemo from './components/sections/WorkspaceDemo';
-import { dailyCrosswordId } from './data/crosswords';
 import useDailyCompletions from './useDailyCompletions';
 
 const workspaces = {
@@ -243,17 +242,17 @@ export default function App() {
                     />
                 )}
 
-                {currentScreen === 'daily-crossword' && (
+                {currentScreen === 'daily-crossword' && (dailyCompletions.crosswordId ? (
                     <ArchiveGame
                         key={`${dailyCompletions.date}:${user?.id ?? 'guest'}`}
-                        puzzleId={dailyCrosswordId}
+                        puzzleId={dailyCompletions.crosswordId}
                         setScreen={setScreen}
                         playerId={user?.id}
                         daily
                         completion={dailyCompletions.crossword}
                         onComplete={dailyCompletions.recordCrossword}
                     />
-                )}
+                ) : <p role="status">{dailyCompletions.crosswordLoadError || 'Loading today’s crossword…'}</p>)}
 
                 {currentScreen === 'heatword' && (
                     <Heatword
