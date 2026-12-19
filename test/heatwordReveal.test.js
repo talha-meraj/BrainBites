@@ -8,7 +8,7 @@ test('Heatword reveals the five letters in order and unlocks after the last tile
     let completed = false;
     scheduleHeatwordReveal(5, count => revealed.push(count), () => { completed = true; });
 
-    assert.ok(heatwordRevealStepMs < heatwordRevealDurationMs);
+    assert.ok(heatwordRevealStepMs < heatwordRevealDurationMs / 2);
     t.mock.timers.tick(heatwordRevealDurationMs + heatwordRevealSettleMs - 1);
     assert.deepEqual(revealed, []);
     t.mock.timers.tick(1);
