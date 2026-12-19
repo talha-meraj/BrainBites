@@ -1,5 +1,5 @@
 import express from 'express';
-import { crosswords, getDailyCrosswordId } from '../../src/data/crosswords.js';
+import { crosswords, dailyCrosswordSizes, getDailyCrosswordId, getDailyCrosswordIds } from '../../src/data/crosswords.js';
 import { gradeGuess } from '../../src/data/heatword.js';
 import { authenticate } from '../middleware/authMiddleware.js';
 import rateLimit from '../middleware/rateLimit.js';
@@ -13,8 +13,13 @@ const crosswordKey = (userId, date, puzzleId) => `${userId}:${date}:${puzzleId}`
 router.get('/crossword', async (req, res) => {
     const date = heatwordDate(req.query.timeZone);
     if (!date) return res.status(400).json({ error: 'Invalid time zone.' });
+    const size = req.query.size ?? 'mini';
+    if (size !== 'all' && (typeof size !== 'string' || !Object.hasOwn(dailyCrosswordSizes, size))) {
+        return res.status(400).json({ error: 'Invalid crossword size.' });
+    }
     res.set('Cache-Control', 'no-store');
-    res.json({ date, puzzleId: await getDailyCrosswordId(date) });
+    if (size === 'all') return res.json({ date, puzzleIds: await getDailyCrosswordIds(date) });
+    res.json({ date, puzzleId: await getDailyCrosswordId(date, size) });
 });
 
 router.use(authenticate);
@@ -22,11 +27,18 @@ router.use(authenticate);
 router.get('/', async (req, res) => {
     const date = heatwordDate(req.query.timeZone);
     if (!date) return res.status(400).json({ error: 'Invalid time zone.' });
-    const puzzleId = await getDailyCrosswordId(date);
-    const [heatword, crossword] = await Promise.all([
+    const puzzleIds = await getDailyCrosswordIds(date);
+    const keys = Object.fromEntries(Object.entries(puzzleIds).map(([size, puzzleId]) => [
+        size, crosswordKey(req.user.id, date, puzzleId)
+    ]));
+    const [heatword, completions] = await Promise.all([
         HeatwordAttempt.findOne({ rankedKey: `${req.user.id}:${date}`, finishedAt: { $exists: true } }).lean(),
-        DailyCrosswordCompletion.findById(crosswordKey(req.user.id, date, puzzleId)).lean()
+        DailyCrosswordCompletion.find({ _id: { $in: Object.values(keys) } }).lean()
     ]);
+    const byKey = new Map(completions.map(completion => [completion._id, completion]));
+    const crosswordResults = Object.fromEntries(Object.entries(keys).map(([size, key]) => [
+        size, byKey.has(key) ? { timeSeconds: byKey.get(key).timeSeconds } : null
+    ]));
 
     res.json({
         date,
@@ -37,16 +49,20 @@ router.get('/', async (req, res) => {
             won: heatword.won,
             guessColors: heatword.guesses.map(word => gradeGuess(word, heatword.answer))
         } : null,
-        crossword: crossword ? { timeSeconds: crossword.timeSeconds } : null
+        crossword: crosswordResults.mini,
+        crosswords: crosswordResults
     });
 });
 
 router.put('/crossword', rateLimit(30, 60_000), async (req, res) => {
-    const { date, grid, timeSeconds, timeZone } = req.body ?? {};
+    const { date, grid, timeSeconds, timeZone, size = 'mini' } = req.body ?? {};
+    if (typeof size !== 'string' || !Object.hasOwn(dailyCrosswordSizes, size)) {
+        return res.status(400).json({ error: 'Invalid crossword size.' });
+    }
     const localDate = heatwordDate(timeZone);
     if (!localDate) return res.status(400).json({ error: 'Invalid time zone.' });
     if (date !== localDate) return res.status(409).json({ error: 'This daily crossword has expired.' });
-    const puzzleId = await getDailyCrosswordId(date);
+    const puzzleId = await getDailyCrosswordId(date, size);
     const crosswordSolution = crosswords[puzzleId].solution.join('');
     if (!Number.isSafeInteger(timeSeconds) || timeSeconds < 1 || grid !== crosswordSolution) {
         return res.status(400).json({ error: 'A solved daily crossword and a valid solve time are required.' });

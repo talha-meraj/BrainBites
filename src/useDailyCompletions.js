@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { requestJson } from './api';
-import { getDailyCrosswordId } from './data/crosswords';
+import { dailyCrosswordSizes, getDailyCrosswordIds } from './data/crosswords';
 
 function dailyClock(now = new Date()) {
     const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -25,13 +25,19 @@ export default function useDailyCompletions(playerId) {
     const [results, setResults] = useState({});
     const [dailyCrossword, setDailyCrossword] = useState(null);
     const prefix = `brainbites:daily:v1:${playerId ? `player:${playerId}` : 'guest'}:`;
-    const crosswordId = dailyCrossword?.date === date ? dailyCrossword.puzzleId : null;
+    const crosswordIds = dailyCrossword?.date === date ? dailyCrossword.puzzleIds ?? null : null;
     const crosswordLoadError = dailyCrossword?.date === date ? dailyCrossword.error : null;
-    const crosswordKey = crosswordId ? `${prefix}${date}:crossword:${crosswordId}` : null;
+    const crosswordKeys = useMemo(() => Object.fromEntries(Object.keys(dailyCrosswordSizes).map(size => [
+        size, crosswordIds?.[size] ? `${prefix}${date}:crossword:${crosswordIds[size]}` : null
+    ])), [crosswordIds, prefix, date]);
     const heatwordKey = `${prefix}${date}`;
-    const storedCrossword = useMemo(() => crosswordKey ? readResults(crosswordKey) : {}, [crosswordKey]);
+    const storedCrosswords = useMemo(() => Object.fromEntries(Object.entries(crosswordKeys).map(([size, key]) => [
+        size, key ? readResults(key) : {}
+    ])), [crosswordKeys]);
     const storedHeatword = useMemo(() => readResults(heatwordKey), [heatwordKey]);
-    const crossword = results[crosswordKey] ?? storedCrossword;
+    const crosswordResults = Object.fromEntries(Object.entries(crosswordKeys).map(([size, key]) => [
+        size, results[key] ?? storedCrosswords[size]
+    ]));
     const heatword = results[heatwordKey] ?? storedHeatword;
 
     const update = useCallback((key, stored, updateResults) => {
@@ -44,13 +50,13 @@ export default function useDailyCompletions(playerId) {
 
     useEffect(() => {
         try {
-            for (const key of new Set([crosswordKey, heatwordKey])) {
+            for (const key of [...Object.values(crosswordKeys), heatwordKey]) {
                 if (key && results[key]) localStorage.setItem(key, JSON.stringify(results[key]));
             }
         } catch {
             // Keep today's results in memory when browser storage is unavailable.
         }
-    }, [crosswordKey, heatwordKey, results]);
+    }, [crosswordKeys, heatwordKey, results]);
 
     useEffect(() => {
         const checkClock = () => {
@@ -78,28 +84,28 @@ export default function useDailyCompletions(playerId) {
     }, [date, timeZone, sync]);
 
     useEffect(() => {
-        if (crosswordId) return;
+        if (crosswordIds) return;
         const controller = new AbortController();
 
         async function loadCrossword() {
-            let puzzleId;
+            let puzzleIds;
             if (globalThis.crypto?.subtle) {
-                puzzleId = await getDailyCrosswordId(date);
+                puzzleIds = await getDailyCrosswordIds(date);
             } else {
-                const puzzle = await requestJson(`/daily-completions/crossword?timeZone=${encodeURIComponent(timeZone)}`, {
+                const puzzle = await requestJson(`/daily-completions/crossword?size=all&timeZone=${encodeURIComponent(timeZone)}`, {
                     signal: controller.signal
                 });
                 if (puzzle.date !== date) throw new Error('The crossword date has changed.');
-                puzzleId = puzzle.puzzleId;
+                puzzleIds = puzzle.puzzleIds;
             }
-            if (!controller.signal.aborted) setDailyCrossword({ date, puzzleId });
+            if (!controller.signal.aborted) setDailyCrossword({ date, puzzleIds });
         }
 
         loadCrossword().catch(() => {
             if (!controller.signal.aborted) setDailyCrossword({ date, error: 'Unable to load today’s crossword. Try refreshing the page.' });
         });
         return () => controller.abort();
-    }, [date, timeZone, sync, crosswordId]);
+    }, [date, timeZone, sync, crosswordIds]);
 
     useEffect(() => {
         if (!playerId) return;
@@ -110,29 +116,47 @@ export default function useDailyCompletions(playerId) {
                 if (completion.heatword && completion.heatwordDate === date) {
                     update(heatwordKey, storedHeatword, previous => ({ ...previous, heatword: completion.heatword }));
                 }
-                if (crosswordKey && completion.crossword && completion.date === date) {
-                    update(crosswordKey, storedCrossword, previous => ({
-                        ...previous, crossword: completion.crossword, pendingCrossword: undefined
-                    }));
+                if (completion.date === date) {
+                    for (const [size, result] of Object.entries(completion.crosswords ?? { mini: completion.crossword })) {
+                        if (crosswordKeys[size] && result) {
+                            update(crosswordKeys[size], storedCrosswords[size], previous => ({
+                                ...previous, crossword: result, pendingCrossword: undefined
+                            }));
+                        }
+                    }
                 }
             })
             .catch(() => { /* Use the browser's copy until account sync is available. */ });
         return () => controller.abort();
-    }, [playerId, date, timeZone, sync, crosswordKey, heatwordKey, storedCrossword, storedHeatword, update]);
+    }, [playerId, date, timeZone, sync, crosswordKeys, heatwordKey, storedCrosswords, storedHeatword, update]);
 
-    const pendingCrossword = crossword.pendingCrossword;
+    const { mini: { pendingCrossword: pendingMini }, midi: { pendingCrossword: pendingMidi },
+        large: { pendingCrossword: pendingLarge } } = crosswordResults;
     useEffect(() => {
-        if (!playerId || !crosswordKey || !pendingCrossword) return;
+        if (!playerId) return;
+        const pending = Object.entries({ mini: pendingMini, midi: pendingMidi, large: pendingLarge })
+            .filter(([size, submission]) => crosswordKeys[size] && submission);
+        if (!pending.length) return;
         const controller = new AbortController();
-        requestJson('/daily-completions/crossword', {
-            method: 'PUT', body: { date, timeZone, ...pendingCrossword }, signal: controller.signal
-        }).then(({ crossword }) => {
-            if (!controller.signal.aborted) {
-                update(crosswordKey, storedCrossword, previous => ({ ...previous, crossword, pendingCrossword: undefined }));
+        Promise.allSettled(pending.map(async ([size, submission]) => {
+            const { crossword } = await requestJson('/daily-completions/crossword', {
+                method: 'PUT', body: { date, timeZone, size, ...submission }, signal: controller.signal
+            });
+            return { size, crossword };
+        })).then(settled => {
+            if (controller.signal.aborted) return;
+            for (const result of settled) {
+                if (result.status === 'fulfilled') {
+                    const { size, crossword } = result.value;
+                    update(crosswordKeys[size], storedCrosswords[size], previous => ({
+                        ...previous, crossword, pendingCrossword: undefined
+                    }));
+                }
             }
-        }).catch(() => { /* A later visit or reconnection can retry the saved result. */ });
+            // Unsuccessful submissions remain saved for a later visit or reconnection.
+        });
         return () => controller.abort();
-    }, [playerId, date, timeZone, sync, pendingCrossword, crosswordKey, storedCrossword, update]);
+    }, [playerId, date, timeZone, sync, pendingMini, pendingMidi, pendingLarge, crosswordKeys, storedCrosswords, update]);
 
     const recordHeatword = useCallback((attempt) => {
         if (attempt.date !== date || Boolean(playerId) !== attempt.ranked) return;
@@ -149,15 +173,18 @@ export default function useDailyCompletions(playerId) {
         });
     }, [playerId, date, heatwordKey, storedHeatword, update]);
 
-    const recordCrossword = (timeSeconds, grid) => {
-        if (!crosswordKey || dailyClock().date !== date) return;
-        update(crosswordKey, storedCrossword, previous => previous.crossword ? previous : {
+    const recordCrossword = (size, timeSeconds, grid) => {
+        const key = crosswordKeys[size];
+        if (!key || dailyClock().date !== date) return;
+        update(key, storedCrosswords[size], previous => previous.crossword ? previous : {
             ...previous, crossword: { timeSeconds }, pendingCrossword: playerId ? { timeSeconds, grid } : undefined
         });
     };
 
     return {
-        date, heatwordDate: date, timeZone, crosswordId, crosswordLoadError, guestAttemptId: heatword.heatwordAttemptId,
-        heatword: heatword.heatword, crossword: crossword.crossword, recordHeatword, recordCrossword
+        date, heatwordDate: date, timeZone, crosswordIds, crosswordLoadError, guestAttemptId: heatword.heatwordAttemptId,
+        heatword: heatword.heatword,
+        crosswords: Object.fromEntries(Object.entries(crosswordResults).map(([size, result]) => [size, result.crossword])),
+        recordHeatword, recordCrossword
     };
 }

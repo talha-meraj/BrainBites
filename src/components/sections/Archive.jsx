@@ -11,7 +11,7 @@ const ICONS_BY_TYPE = {
     scramble: CaseUpper,
 };
 
-const crosswordCards = Object.entries(crosswords).map(([id, { title, size }]) => ({
+const crosswordCards = Object.entries(crosswords).filter(([id]) => !id.startsWith('daily-')).map(([id, { title, size }]) => ({
     id,
     title,
     description: `Solve the across and down clues in a ${size}×${size} grid.`,

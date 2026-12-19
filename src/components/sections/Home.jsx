@@ -1,7 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import Button from '../common/Button';
 import CompletedPuzzleComponent from '../common/CompletedPuzzleComponent';
-import { crosswords } from '../../data/crosswords';
+import { crosswords, dailyCrosswordSizes } from '../../data/crosswords';
 import styles from './Home.module.css';
 
 function HeatwordPreview() {
@@ -56,16 +56,20 @@ export default function Home({ setScreen, dailyCompletions }) {
                 onPlay={() => setScreen('heatword')}
                 onPractice={() => setScreen('heatword-infinite')}
             />
-            <DailyPuzzleCard
-                title="Daily Crossword"
-                description="Fill a 5×5 grid using the Across and Down clues. A new puzzle unlocks at local midnight."
-                result={dailyCompletions.crossword}
-                preview={dailyCompletions.crosswordId
-                    ? <CrosswordPreview puzzleId={dailyCompletions.crosswordId} />
-                    : <p role="status">{dailyCompletions.crosswordLoadError || 'Loading today’s crossword…'}</p>}
-                disabled={!dailyCompletions.crosswordId}
-                onPlay={() => setScreen('daily-crossword')}
-            />
+            {Object.entries(dailyCrosswordSizes).map(([type, { title, size, screen }]) => {
+                const puzzleId = dailyCompletions.crosswordIds?.[type];
+                return <DailyPuzzleCard
+                    key={type}
+                    title={`Daily ${title}`}
+                    description={`Fill a ${size}×${size} grid using the Across and Down clues. A new puzzle unlocks at local midnight.`}
+                    result={dailyCompletions.crosswords[type]}
+                    preview={puzzleId
+                        ? <CrosswordPreview puzzleId={puzzleId} />
+                        : <p role="status">{dailyCompletions.crosswordLoadError || 'Loading today’s crossword…'}</p>}
+                    disabled={!puzzleId}
+                    onPlay={() => setScreen(screen)}
+                />;
+            })}
         </div>
     </section>;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import BrandMark from '../common/BrandMark';
+import { dailyCrosswordSizes } from '../../data/crosswords';
 import styles from './Navbar.module.css';
 
 const PLAY_LINKS = [
@@ -80,7 +81,8 @@ export default function Navbar({
     const links = workspaceTab
         ? [...PLAY_LINKS, { id: workspaceHome, ...workspaceTab }]
         : PLAY_LINKS;
-    const activeScreen = ['heatword', 'daily-crossword', 'heatword-infinite'].includes(currentScreen) ? 'home' : currentScreen;
+    const dailyScreens = ['heatword', 'heatword-infinite', ...Object.values(dailyCrosswordSizes).map(({ screen }) => screen)];
+    const activeScreen = dailyScreens.includes(currentScreen) ? 'home' : currentScreen;
     const activeLink = workspaceTab && workspaceScreens.includes(currentScreen) ? workspaceHome : activeScreen;
 
     const handleNavClick = (link, event) => {

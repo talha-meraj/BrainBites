@@ -12,6 +12,7 @@ import ArchiveGame from './components/sections/ArchiveGame';
 import Heatword from './components/sections/Heatword';
 import WorkspaceDemo from './components/sections/WorkspaceDemo';
 import useDailyCompletions from './useDailyCompletions';
+import { dailyCrosswordSizes } from './data/crosswords';
 
 const workspaces = {
     Administrator: ['admin-overview', 'admin-users', 'admin-puzzles'],
@@ -50,6 +51,8 @@ export default function App() {
     const currentScreen = workspaceScreens.has(screen) && !allowedWorkspace.includes(screen)
         ? allowedWorkspace[0] ?? 'home'
         : screen;
+    const dailyCrosswordSize = Object.keys(dailyCrosswordSizes).find(size => dailyCrosswordSizes[size].screen === currentScreen);
+    const dailyCrosswordId = dailyCompletions.crosswordIds?.[dailyCrosswordSize];
 
     useEffect(() => {
         if (currentScreen !== screen) setScreen(currentScreen);
@@ -242,15 +245,15 @@ export default function App() {
                     />
                 )}
 
-                {currentScreen === 'daily-crossword' && (dailyCompletions.crosswordId ? (
+                {dailyCrosswordSize && (dailyCrosswordId ? (
                     <ArchiveGame
-                        key={`${dailyCompletions.date}:${user?.id ?? 'guest'}`}
-                        puzzleId={dailyCompletions.crosswordId}
+                        key={`${dailyCompletions.date}:${dailyCrosswordId}:${user?.id ?? 'guest'}`}
+                        puzzleId={dailyCrosswordId}
                         setScreen={setScreen}
                         playerId={user?.id}
                         daily
-                        completion={dailyCompletions.crossword}
-                        onComplete={dailyCompletions.recordCrossword}
+                        completion={dailyCompletions.crosswords[dailyCrosswordSize]}
+                        onComplete={(timeSeconds, grid) => dailyCompletions.recordCrossword(dailyCrosswordSize, timeSeconds, grid)}
                     />
                 ) : <p role="status">{dailyCompletions.crosswordLoadError || 'Loading today’s crossword…'}</p>)}
 

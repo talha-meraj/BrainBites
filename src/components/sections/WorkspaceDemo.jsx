@@ -1,6 +1,7 @@
 import styles from './WorkspaceDemo.module.css';
 import AdminUsers from './AdminUsers';
 import { CreatorFeedback, PlayerTools, PuzzleEditor, PuzzlesPanel } from './WorkspacePanels';
+import { dailyCrosswordSizes } from '../../data/crosswords';
 
 const labels = {
     'creator-overview': ['CREATOR SPACE', 'Creator overview'],
@@ -16,7 +17,11 @@ const labels = {
 const quickActions = {
     'creator-overview': [['My puzzles', 'creator-puzzles'], ['Create a puzzle', 'creator-editor'], ['Read feedback', 'creator-feedback']],
     'admin-overview': [['Manage users', 'admin-users'], ['Review puzzles', 'admin-puzzles']],
-    'player-dashboard': [['Play Daily Heatword', 'heatword'], ['Play Daily Crossword', 'daily-crossword'], ['Play Infinite Heatword', 'heatword-infinite']]
+    'player-dashboard': [
+        ['Play Daily Heatword', 'heatword'],
+        ...Object.values(dailyCrosswordSizes).map(({ title, screen }) => [`Play Daily ${title}`, screen]),
+        ['Play Infinite Heatword', 'heatword-infinite']
+    ]
 };
 
 export default function WorkspaceDemo({ screen, setScreen, refreshSession, user, heatwordFinished }) {

@@ -14,7 +14,7 @@ import Score from '../server/models/Score.js';
 import { Puzzle } from '../server/models/Puzzle.js';
 import { DailyChallenge } from '../server/models/DailyChallenge.js';
 import DailyCrosswordCompletion from '../server/models/DailyCrosswordCompletion.js';
-import { crosswords, getDailyCrosswordId } from '../src/data/crosswords.js';
+import { crosswords, dailyCrosswordSizes, getDailyCrosswordId, getDailyCrosswordIds } from '../src/data/crosswords.js';
 import heatwordAnswer from '../server/utils/heatwordAnswer.js';
 import heatwordDate from '../server/utils/heatwordDate.js';
 
@@ -33,33 +33,43 @@ test('Daily Heatword hashes the site salt and date into a stable word and avoids
     assert.deepEqual(dates.map(date => heatwordAnswer(date, seed)), ['QUIET', 'DELTA', 'WHEAT']);
 });
 
-test('Daily Crossword uses a salted SHA-256 date hash and complete mini puzzles', async () => {
-    const dates = Array.from({ length: 32 }, (_, day) => new Date(day * 86_400_000).toISOString().slice(0, 10));
-    const ids = await Promise.all(dates.map(getDailyCrosswordId));
-    const firstHash = createHash('sha256').update('1970-01-01:talhamarwan').digest().readUInt32BE(0);
-    const firstPool = Object.keys(crosswords).filter(id => id.startsWith('daily-mini-')).filter((_, index) => index % 2 === 0);
-    assert.equal(ids[0], firstPool[firstHash % firstPool.length]);
-    assert.deepEqual(await Promise.all(['2026-12-18', '2026-12-19', '2026-12-20'].map(getDailyCrosswordId)),
+test('Daily Crosswords use salted SHA-256 dates and rotate complete puzzles for all sizes', async () => {
+    const dates = Array.from({ length: 48 }, (_, day) => new Date(day * 86_400_000).toISOString().slice(0, 10));
+    const dailyIds = await Promise.all(dates.map(date => getDailyCrosswordIds(date)));
+    const firstHash = createHash('sha256').update('1970-01-01:talhamarwan').digest();
+    assert.deepEqual(await Promise.all(['2026-12-18', '2026-12-19', '2026-12-20'].map(date => getDailyCrosswordId(date))),
         ['daily-mini-stone', 'daily-mini-brave', 'daily-mini-earth']);
-    assert.equal(new Set(ids.slice(0, 16)).size, 16);
-    assert.equal(new Set(ids.slice(16)).size, 16);
-    for (const [index, id] of ids.entries()) {
-        const puzzle = crosswords[id];
-        assert.notEqual(id, ids[index - 1]);
-        if (index) assert.notEqual(puzzle.solution.map(letter => letter === '#').join(''),
-            crosswords[ids[index - 1]].solution.map(letter => letter === '#').join(''));
-        assert.equal(puzzle.size, 5);
-        assert.equal(puzzle.solution.length, 25);
-        assert.ok(puzzle.entries.every(entry => entry.clue));
-        for (const [cell, letter] of puzzle.solution.entries()) {
-            if (letter === '#') continue;
-            assert.ok(puzzle.entries.some(entry => entry.direction === 'Across' && entry.cells.includes(cell)));
-            assert.ok(puzzle.entries.some(entry => entry.direction === 'Down' && entry.cells.includes(cell)));
+    for (const [offset, [type, { size }]] of Object.entries(dailyCrosswordSizes).entries()) {
+        const ids = dailyIds.map(daily => daily[type]);
+        const pool = Object.keys(crosswords).filter(id => id.startsWith(`daily-${type}-`));
+        const firstPool = pool.filter((_, index) => index % 2 === 0);
+        assert.equal(ids[0], firstPool[firstHash.readUInt32BE(offset * 4) % firstPool.length]);
+        for (let start = 0; start < ids.length; start += pool.length) {
+            assert.equal(new Set(ids.slice(start, start + pool.length)).size, pool.length);
+        }
+        for (const [index, id] of ids.entries()) {
+            const puzzle = crosswords[id];
+            assert.notEqual(id, ids[index - 1]);
+            if (index) assert.notEqual(puzzle.solution.map(letter => letter === '#').join(''),
+                crosswords[ids[index - 1]].solution.map(letter => letter === '#').join(''));
+            assert.equal(puzzle.size, size);
+            assert.equal(puzzle.solution.length, size * size);
+            assert.ok(puzzle.entries.every(entry => entry.clue));
+            for (const [cell, letter] of puzzle.solution.entries()) {
+                if (letter === '#') continue;
+                assert.ok(puzzle.entries.some(entry => entry.cells.includes(cell)));
+                if (type === 'mini') {
+                    assert.ok(puzzle.entries.some(entry => entry.direction === 'Across' && entry.cells.includes(cell)));
+                    assert.ok(puzzle.entries.some(entry => entry.direction === 'Down' && entry.cells.includes(cell)));
+                }
+            }
         }
     }
     const before = heatwordDate('Asia/Riyadh', new Date('2026-12-07T20:59:59Z'));
     const after = heatwordDate('Asia/Riyadh', new Date('2026-12-07T21:00:00Z'));
-    assert.notEqual(await getDailyCrosswordId(before), await getDailyCrosswordId(after));
+    const beforeIds = await getDailyCrosswordIds(before);
+    const afterIds = await getDailyCrosswordIds(after);
+    for (const size of Object.keys(dailyCrosswordSizes)) assert.notEqual(beforeIds[size], afterIds[size]);
 });
 
 test('production requires HTTPS and limits proxy trust to loopback', () => {
@@ -126,14 +136,22 @@ test('launch API flows against a fresh local MongoDB database', async () => {
         const creator = await account('testcreator', 'Creator');
         const admin = await account('testadmin', 'Administrator');
         const { data: dailyBefore } = await call('/daily-completions', { cookie: player });
-        assert.deepEqual(dailyBefore, { date: today, heatwordDate: today, heatword: null, crossword: null });
+        assert.deepEqual(dailyBefore, {
+            date: today, heatwordDate: today, heatword: null, crossword: null,
+            crosswords: { mini: null, midi: null, large: null }
+        });
         await call('/daily-completions', { status: 401 });
-        const todayCrosswordId = await getDailyCrosswordId(today);
+        const todayCrosswordIds = await getDailyCrosswordIds(today);
+        const todayCrosswordId = todayCrosswordIds.mini;
         const crossword = { date: today, timeSeconds: 32, grid: crosswords[todayCrosswordId].solution.join('') };
         assert.deepEqual((await call('/daily-completions/crossword')).data, { date: today, puzzleId: todayCrosswordId });
+        assert.deepEqual((await call('/daily-completions/crossword?size=all')).data, { date: today, puzzleIds: todayCrosswordIds });
+        assert.deepEqual((await call('/daily-completions/crossword?size=midi')).data, { date: today, puzzleId: todayCrosswordIds.midi });
+        await call('/daily-completions/crossword?size=invalid', { status: 400 });
         await call('/daily-completions/crossword?timeZone=Invalid%2FZone', { status: 400 });
         const saveCrossword = (body, status) => call('/daily-completions/crossword', { method: 'PUT', status, body, cookie: player });
         await saveCrossword({ ...crossword, grid: 'INVALID' }, 400);
+        await saveCrossword({ ...crossword, size: 'invalid' }, 400);
         await saveCrossword({ ...crossword, date: '2000-01-01' }, 409);
         await saveCrossword({ ...crossword, timeZone: 'Invalid/Zone' }, 400);
         await saveCrossword({ ...crossword, grid: crosswords['mini-crossword'].solution.join('') }, 400);
@@ -143,6 +161,16 @@ test('launch API flows against a fresh local MongoDB database', async () => {
         await saveCrossword(crossword, 200);
         const { data: repeatedCrossword } = await saveCrossword({ ...crossword, timeSeconds: 40 }, 200);
         assert.equal(repeatedCrossword.crossword.timeSeconds, 32);
+        assert.deepEqual((await call('/daily-completions', { cookie: player })).data.crosswords,
+            { mini: { timeSeconds: 32 }, midi: null, large: null });
+        const solvedCrosswords = { mini: { timeSeconds: 32 }, midi: { timeSeconds: 65 }, large: { timeSeconds: 100 } };
+        for (const size of ['midi', 'large']) {
+            await saveCrossword({ ...crossword, size }, 400);
+            const submission = { date: today, size, grid: crosswords[todayCrosswordIds[size]].solution.join(''), ...solvedCrosswords[size] };
+            await saveCrossword(submission, 200);
+            const { data } = await saveCrossword({ ...submission, timeSeconds: 200 }, 200);
+            assert.deepEqual(data.crossword, solvedCrosswords[size]);
+        }
         await call('/auth/me', { cookie: player });
         await call('/users', { cookie: player, status: 403 });
         await call('/users', { cookie: admin });
@@ -188,7 +216,8 @@ test('launch API flows against a fresh local MongoDB database', async () => {
         assert.deepEqual(dailyAfter, {
             date: today, heatwordDate: today,
             heatword: { timeSeconds: win.timeSeconds, guessesUsed: 2, won: true, guessColors: win.guesses.map(({ colors }) => colors) },
-            crossword: { timeSeconds: 32 }
+            crossword: { timeSeconds: 32 },
+            crosswords: solvedCrosswords
         });
         assert.deepEqual((await call('/daily-completions', { cookie: creator })).data, dailyBefore);
 
@@ -248,17 +277,25 @@ test('launch API flows against a fresh local MongoDB database', async () => {
         assert.equal(localResults.heatwordDate, localDate);
         assert.equal(localResults.heatword.guessesUsed, 1);
         assert.equal(localResults.crossword, null);
+        assert.deepEqual(localResults.crosswords, { mini: null, midi: null, large: null });
         await saveCrossword({ ...crossword, timeZone }, 409);
         await saveCrossword({ ...crossword, date: localDate, timeZone }, 400);
         const localCrosswordId = await getDailyCrosswordId(localDate);
         assert.deepEqual((await call(`/daily-completions/crossword${localQuery}`)).data, { date: localDate, puzzleId: localCrosswordId });
+        const localCrosswordIds = await getDailyCrosswordIds(localDate);
+        assert.deepEqual((await call(`/daily-completions/crossword${localQuery}&size=all`)).data,
+            { date: localDate, puzzleIds: localCrosswordIds });
         const localCrossword = {
             date: localDate, timeZone, timeSeconds: 45,
             grid: crosswords[localCrosswordId].solution.join('')
         };
         await saveCrossword(localCrossword, 200);
+        await saveCrossword({ ...localCrossword, size: 'large', grid: crosswords[todayCrosswordIds.large].solution.join('') }, 400);
+        await saveCrossword({ ...localCrossword, size: 'large', grid: crosswords[localCrosswordIds.large].solution.join('') }, 200);
         assert.deepEqual((await call(`/daily-completions${localQuery}`, { cookie: player })).data.crossword, { timeSeconds: 45 });
-        assert.deepEqual((await call('/daily-completions', { cookie: player })).data.crossword, { timeSeconds: 32 });
+        assert.deepEqual((await call(`/daily-completions${localQuery}`, { cookie: player })).data.crosswords,
+            { mini: { timeSeconds: 45 }, midi: null, large: { timeSeconds: 45 } });
+        assert.deepEqual((await call('/daily-completions', { cookie: player })).data.crosswords, solvedCrosswords);
 
         await call('/scores', { method: 'POST', cookie: player, body: { attemptId: attempt.id }, status: 404 });
         await call('/leaderboard', { status: 404 });

@@ -31,8 +31,9 @@ export default function Help({ onClose, onRegister }) {
                 <p>A new word is available at local midnight. After finishing, you can share your result or start an Infinite round.</p>
             </details>
             <details>
-                <summary>Daily Crossword</summary>
+                <summary>Daily Crosswords</summary>
                 <p>Use the Across and Down clues to fill every open square. Letters where answers cross must satisfy both clues.</p>
+                <p>Mini, Midi and Large crosswords have 5×5, 7×7 and 11×11 grids. Each size gets a new daily puzzle at local midnight.</p>
             </details>
             <details>
                 <summary>Saved results and analytics</summary>
