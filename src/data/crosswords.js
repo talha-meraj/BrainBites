@@ -2,7 +2,7 @@ import dailyMiniCrosswords from './dailyMiniCrosswords.js';
 import { dailyMidiCrosswords, dailyLargeCrosswords } from './dailyLargerCrosswords.js';
 import generatedCrosswords from './generatedCrosswords.json' with { type: 'json' };
 
-function buildCrossword(title, rows, clues, source = 'BrainBites') {
+function buildCrossword(title, rows, clues, sources = []) {
     const size = rows.length;
     const solution = [...rows.join('')];
     const across = [];
@@ -30,7 +30,7 @@ function buildCrossword(title, rows, clues, source = 'BrainBites') {
         }
     }
 
-    return { title, size, solution, numbers, entries: [...across, ...down], source };
+    return { title, size, solution, numbers, entries: [...across, ...down], sources };
 }
 
 export const dailyCrosswordSizes = {
@@ -41,11 +41,15 @@ export const dailyCrosswordSizes = {
 
 const originalDailyPuzzles = { mini: dailyMiniCrosswords, midi: dailyMidiCrosswords, large: dailyLargeCrosswords };
 const originalDailyIds = Object.fromEntries(Object.entries(originalDailyPuzzles).map(([size, puzzles]) => [size, Object.keys(puzzles)]));
+const generatedSources = [
+    { name: 'WordNet 3.0', url: 'https://wordnet.princeton.edu/' },
+    { name: 'Crossword Nexus Collaborative Word List', url: 'https://github.com/Crossword-Nexus/collaborative-word-list' },
+];
 const generatedDailyPuzzles = Object.fromEntries(Object.entries(dailyCrosswordSizes).map(([size, { size: width }]) => [
     size,
     Object.fromEntries(generatedCrosswords.puzzles[width].map((rows, index) => [
         `daily-${size}-generated-${String(index + 1).padStart(3, '0')}`, {
-            rows, clues: generatedCrosswords.clues, source: 'BrainBites (WordNet 3.0 & Crossword Nexus)'
+            rows, clues: generatedCrosswords.clues, sources: generatedSources
         }
     ]))
 ]));
@@ -114,8 +118,8 @@ export async function getDailyCrosswordIds(date) {
 
 export const crosswords = {
     ...Object.fromEntries(Object.entries(dailyPuzzles).flatMap(([size, puzzles]) =>
-        Object.entries(puzzles).map(([id, { rows, clues, source }]) => [
-            id, buildCrossword(dailyCrosswordSizes[size].title, rows, clues, source),
+        Object.entries(puzzles).map(([id, { rows, clues, sources }]) => [
+            id, buildCrossword(dailyCrosswordSizes[size].title, rows, clues, sources),
         ]))),
     'mini-crossword': buildCrossword('Mini Crossword', ['CAT##', 'ORE##', 'WENCH', '##EGO', '##TIE'], {
         CAT: 'Pet that might purr on your lap',

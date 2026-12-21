@@ -280,7 +280,11 @@ export default function CrosswordGame({ puzzle, playerId, completion, onComplete
         <div role="status">
             {!solved && checked && <p className={archiveStyles.feedback}>{mistakes ? `${mistakes} ${mistakes === 1 ? 'letter needs' : 'letters need'} another look.` : 'The letters you’ve filled in are correct.'}</p>}
         </div>
-        {daily && puzzle.source && <p className={styles.sourceCredit}>Today's crossword sourced from: {puzzle.source}</p>}
+        {daily && <p className={styles.sourceCredit}>
+            Today's crossword sourced from: {puzzle.sources.length ? puzzle.sources.map((source, index) => <span key={source.url}>
+                {index > 0 && ' & '}<a href={source.url} target="_blank" rel="noreferrer">{source.name}</a>
+            </span>) : 'Source unrecorded'}
+        </p>}
         <PuzzleVictory puzzle={puzzle.title} victory={victory} onClose={closeVictory} />
     </div>;
 }

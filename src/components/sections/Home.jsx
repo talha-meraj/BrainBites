@@ -23,7 +23,7 @@ function CrosswordIllustration({ type, puzzleId }) {
     </div>;
 }
 
-function DailyPuzzleCard({ title, description, result, preview, illustration, source, onPlay, onPractice, disabled = false }) {
+function DailyPuzzleCard({ title, description, result, preview, illustration, onPlay, onPractice, disabled = false }) {
     const className = illustration ? `${styles.card} ${styles.crosswordCard}` : styles.card;
     const actions = <div className={styles.actions}>
         <Button size="small" onClick={onPlay} disabled={disabled}>
@@ -33,13 +33,10 @@ function DailyPuzzleCard({ title, description, result, preview, illustration, so
             Play Infinite Heatword <ArrowRight size={15} aria-hidden="true" />
         </button>}
     </div>;
-    const credit = source && <p className={styles.sourceCredit}>Today's crossword sourced from: {source}</p>;
-
     if (result) return <CompletedPuzzleComponent title={title} result={result} className={className}>
         {illustration}
         {preview}
         {actions}
-        {credit}
     </CompletedPuzzleComponent>;
 
     return <article className={className} aria-label={title}>
@@ -48,7 +45,6 @@ function DailyPuzzleCard({ title, description, result, preview, illustration, so
         <p>{description}</p>
         {preview}
         {actions}
-        {credit}
     </article>;
 }
 
@@ -72,7 +68,6 @@ export default function Home({ setScreen, dailyCompletions }) {
                     description={`Fill a ${size}×${size} grid using the Across and Down clues. A new puzzle unlocks at local midnight.`}
                     result={dailyCompletions.crosswords[type]}
                     illustration={<CrosswordIllustration type={type} puzzleId={puzzleId} />}
-                    source={crosswords[puzzleId]?.source}
                     preview={!puzzleId && <p role="status">{dailyCompletions.crosswordLoadError || 'Loading today’s crossword…'}</p>}
                     disabled={!puzzleId}
                     onPlay={() => setScreen(screen)}
