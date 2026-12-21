@@ -193,7 +193,7 @@ export default function ArchiveGame({ puzzleId, setScreen, playerId, daily = fal
         <button type="button" className={styles.backButton} onClick={() => setScreen(daily ? 'home' : 'archive')}><ArrowLeft size={17} /> {daily ? 'Back to home' : 'Back to archive'}</button>
         <header className={styles.sectionTitle}><span className={styles.eyebrow}>{daily ? 'DAILY CHALLENGE / CROSSWORD' : 'ARCHIVE / PUZZLE'}</span><h1>{title}</h1>{!daily && <p>Practice puzzle · Playable archive</p>}</header>
         {crossword ? (
-            <CrosswordGame key={puzzleId} puzzle={crossword} playerId={playerId} completion={completion} onComplete={onComplete} />
+            <CrosswordGame key={puzzleId} puzzle={crossword} playerId={playerId} completion={completion} onComplete={onComplete} daily={daily} />
         ) : puzzleData?.hasAnswer ? (
             <WrittenPuzzle key={puzzleData._id} puzzle={puzzleData} />
         ) : !puzzleData && !hasFallback ? (

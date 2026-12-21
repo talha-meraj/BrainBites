@@ -136,7 +136,7 @@ function CrosswordClueList({ heading, entries, activeEntry, onSelect }) {
     </section>;
 }
 
-export default function CrosswordGame({ puzzle, playerId, completion, onComplete }) {
+export default function CrosswordGame({ puzzle, playerId, completion, onComplete, daily = false }) {
     const { size, solution, entries, numbers } = puzzle;
     const emptyGrid = () => solution.map(() => '');
     const firstCell = entries[0].start;
@@ -280,6 +280,7 @@ export default function CrosswordGame({ puzzle, playerId, completion, onComplete
         <div role="status">
             {!solved && checked && <p className={archiveStyles.feedback}>{mistakes ? `${mistakes} ${mistakes === 1 ? 'letter needs' : 'letters need'} another look.` : 'The letters you’ve filled in are correct.'}</p>}
         </div>
+        {daily && puzzle.source && <p className={styles.sourceCredit}>Today's crossword sourced from: {puzzle.source}</p>}
         <PuzzleVictory puzzle={puzzle.title} victory={victory} onClose={closeVictory} />
     </div>;
 }

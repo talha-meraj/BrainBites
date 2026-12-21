@@ -83,6 +83,15 @@
     min-height: clamp(245px, 28vw, 310px);
 }
 
+.card .sourceCredit {
+    align-self: flex-end;
+    max-width: 100%;
+    color: var(--muted);
+    font-size: var(--type-caption);
+    line-height: 1.4;
+    text-align: right;
+}
+
 .crosswordIllustration {
     position: absolute;
     inset: 0;

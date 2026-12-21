@@ -2,7 +2,7 @@ import dailyMiniCrosswords from './dailyMiniCrosswords.js';
 import { dailyMidiCrosswords, dailyLargeCrosswords } from './dailyLargerCrosswords.js';
 import generatedCrosswords from './generatedCrosswords.json' with { type: 'json' };
 
-function buildCrossword(title, rows, clues) {
+function buildCrossword(title, rows, clues, source = 'BrainBites') {
     const size = rows.length;
     const solution = [...rows.join('')];
     const across = [];
@@ -30,7 +30,7 @@ function buildCrossword(title, rows, clues) {
         }
     }
 
-    return { title, size, solution, numbers, entries: [...across, ...down] };
+    return { title, size, solution, numbers, entries: [...across, ...down], source };
 }
 
 export const dailyCrosswordSizes = {
@@ -44,7 +44,9 @@ const originalDailyIds = Object.fromEntries(Object.entries(originalDailyPuzzles)
 const generatedDailyPuzzles = Object.fromEntries(Object.entries(dailyCrosswordSizes).map(([size, { size: width }]) => [
     size,
     Object.fromEntries(generatedCrosswords.puzzles[width].map((rows, index) => [
-        `daily-${size}-generated-${String(index + 1).padStart(3, '0')}`, { rows, clues: generatedCrosswords.clues }
+        `daily-${size}-generated-${String(index + 1).padStart(3, '0')}`, {
+            rows, clues: generatedCrosswords.clues, source: 'BrainBites (WordNet 3.0 & Crossword Nexus)'
+        }
     ]))
 ]));
 const dailyPuzzles = Object.fromEntries(Object.keys(dailyCrosswordSizes).map(size => [
@@ -112,8 +114,8 @@ export async function getDailyCrosswordIds(date) {
 
 export const crosswords = {
     ...Object.fromEntries(Object.entries(dailyPuzzles).flatMap(([size, puzzles]) =>
-        Object.entries(puzzles).map(([id, { rows, clues }]) => [
-            id, buildCrossword(dailyCrosswordSizes[size].title, rows, clues),
+        Object.entries(puzzles).map(([id, { rows, clues, source }]) => [
+            id, buildCrossword(dailyCrosswordSizes[size].title, rows, clues, source),
         ]))),
     'mini-crossword': buildCrossword('Mini Crossword', ['CAT##', 'ORE##', 'WENCH', '##EGO', '##TIE'], {
         CAT: 'Pet that might purr on your lap',
