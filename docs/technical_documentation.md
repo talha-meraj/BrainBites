@@ -64,8 +64,8 @@ BrainBites is a full-stack daily puzzle website with saved results, Daily Heatwo
   - `Creator`: Create/edit owned puzzle drafts, publish/unpublish unblocked puzzles, review feedback on owned puzzles.
   - `Administrator`: Search, suspend, or restore users, update roles, and moderate puzzles.
 - **Server-Side Game Integrity:**
-  - `GET /api/heatword/daily` omits `answerWord`; `POST /api/heatword/guess` grades guesses on the server and only reveals `answer` once the round is won or exhausted.
-  - Daily Heatword uses the player’s local date. Signed-in players have one server-recorded attempt per date. Guests resume on the same browser.
+  - `POST /api/heatword/attempts` supplies the solution so the browser can grade guesses. `PUT /api/heatword/complete` verifies the full guess sequence and records a finished round.
+  - Daily Heatword uses the player’s local date. Signed-in players have one server-recorded attempt per date. In-progress guesses are stored in the browser, and completed results sync to the server. Guests resume on the same browser.
   - Infinite Heatword grades with the same rules in the browser and keeps progress only in memory for the current round.
   - Daily Heatword analytics use saved attempts that contain at least one guess. Legacy verified wins can also appear if their original attempt expired.
 
@@ -86,7 +86,7 @@ BrainBites is a full-stack daily puzzle website with saved results, Daily Heatwo
 | Component | Purpose |
 | :--- | :--- |
 | `Home.jsx` | Daily Heatword and crossword cards |
-| `Heatword.jsx` | Five-letter puzzle with physical and on-screen keyboards, server grading for Daily play, results, and sharing |
+| `Heatword.jsx` | Five-letter puzzle with physical and on-screen keyboards, browser grading, results, and sharing |
 | `Archive.jsx` & `ArchiveGame.jsx` | Historical puzzle catalog and interactive runners (`teaser`, `logic`, `memory`, `scramble`) |
 | `Login.jsx`, `Register.jsx`, `PasswordRecovery.jsx` | Validated authentication, account creation, and token-based password reset |
 | `WorkspaceDemo.jsx`, `WorkspacePanels.jsx`, `AdminUsers.jsx` | Player account tools, creator puzzle management, and administrator moderation |

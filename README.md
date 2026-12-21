@@ -8,7 +8,7 @@ BrainBites is a daily puzzle website built with React, Vite, Express, and MongoD
 
 ## Key Features
 
-- **Heatword:** Daily Heatword resets at local midnight. The server hashes each date with the BrainBites site salt and a private server key, then saves the selected word when the first round starts. A word already scheduled for the date takes precedence. Infinite Heatword offers unlimited rounds in the browser without saving results.
+- **Heatword:** Daily Heatword resets at local midnight. The server hashes each date with the BrainBites site salt and a private server key, then saves the selected word when the first round starts. A word already scheduled for the date takes precedence. Daily guesses are graded in the browser, and the completed round is sent to the server. Infinite Heatword offers unlimited rounds in the browser without saving results.
 - **Puzzle Library & Archive:** Published puzzle catalog with search, category filtering, and interactive archive games.
 - **Daily Heatword Analytics:** Signed-in players can view their attempts, wins, fastest solve, and guess distribution.
 - **Authentication & RBAC:** HTTP-only cookie + JWT session authentication, password reset via email, opt-in daily reminders, and role-based access control (`Guest`, `Player`, `Creator`, `Administrator`).
@@ -198,17 +198,18 @@ Response (`201 Created`):
 | `PATCH` | `/api/puzzles/:id` | `Creator` (owner), `Administrator` | Update puzzle details |
 | `PATCH` | `/api/puzzles/:id/status` | `Creator` (owner), `Administrator` | Toggle puzzle `Draft` / `Published` status |
 | `GET` | `/api/heatword/daily?timeZone=Asia/Riyadh` | Public | Get daily Heatword metadata for the local date, with the answer hidden |
-| `POST` | `/api/heatword/attempts` | Public | Start or resume a daily attempt. Takes `timeZone` and, for guests resuming a round, `attemptId`. |
-| `POST` | `/api/heatword/guess` | Public | Grade a guess against a daily attempt in the supplied `timeZone` |
+| `POST` | `/api/heatword/attempts` | Public | Start or resume a daily attempt and receive its solution. Takes `timeZone` and, for guests resuming a round, `attemptId`. |
+| `PUT` | `/api/heatword/complete` | Public | Verify and save a completed daily round and its guesses |
+| `POST` | `/api/heatword/guess` | Public | Legacy endpoint for grading an individual daily guess |
 
-**Example — Grade Heatword Guess (`POST /api/heatword/guess`)**
+**Example — Complete Daily Heatword (`PUT /api/heatword/complete`)**
 
 Request:
 ```json
 {
-  "guess": "PLANT",
+  "guesses": ["PLANT"],
   "attemptId": "ca411833-d923-4c21-9655-c7840dc36d2a",
-  "expectedGuesses": 0
+  "timeSeconds": 24
 }
 ```
 
@@ -218,11 +219,14 @@ Response (`200 OK`):
   "id": "ca411833-d923-4c21-9655-c7840dc36d2a",
   "maxGuesses": 3,
   "ranked": true,
-  "guesses": [{ "word": "PLANT", "colors": ["cold", "warm", "exact", "present-hot", "cold"] }],
-  "won": false,
-  "finished": false,
-  "answer": null,
-  "timeSeconds": null
+  "guesses": [{ "word": "PLANT", "colors": ["exact", "exact", "exact", "exact", "exact"] }],
+  "won": true,
+  "finished": true,
+  "solution": "PLANT",
+  "answer": "PLANT",
+  "timeSeconds": 24,
+  "date": "2026-12-21",
+  "startedAt": "2026-12-21T12:00:00.000Z"
 }
 ```
 

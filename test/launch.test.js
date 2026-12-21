@@ -274,6 +274,10 @@ test('launch API flows against a fresh local MongoDB database', async () => {
         const { data: resumedGuest } = await call('/heatword/attempts', { method: 'POST', body: { timeZone, attemptId: guestAttempt.id } });
         assert.equal(resumedGuest.id, guestAttempt.id);
         assert.equal(resumedGuest.guesses[0].word, 'STONE');
+        const { data: guestWin } = await call('/heatword/complete', { method: 'PUT',
+            body: { attemptId: guestAttempt.id, guesses: ['STONE', localAnswer], timeSeconds: 1, timeZone } });
+        assert.equal(guestWin.won, true);
+        assert.equal(guestWin.ranked, false);
         const { data: localAttempt } = await call('/heatword/attempts', { method: 'POST', body: { timeZone }, cookie: player });
         assert.equal(localAttempt.date, localDate);
         assert.notEqual(localAttempt.id, attempt.id);

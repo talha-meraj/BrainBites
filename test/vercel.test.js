@@ -38,10 +38,10 @@ test('Vercel handler serves rewritten API routes with query strings and secure c
     const server = createServer(handler).listen(0, '127.0.0.1');
     await once(server, 'listening');
 
-    function call(path, { body, cookie, https = true } = {}) {
+    function call(path, { body, cookie, https = true, method = body ? 'POST' : 'GET' } = {}) {
         return new Promise((resolve, reject) => {
             const req = request({ hostname: '127.0.0.1', port: server.address().port, path,
-                method: body ? 'POST' : 'GET', headers: {
+                method, headers: {
                     Host: host,
                     'X-Forwarded-Proto': https ? 'https' : 'http',
                     'X-Forwarded-For': '203.0.113.4',
@@ -89,8 +89,8 @@ test('Vercel handler serves rewritten API routes with query strings and secure c
         await DailyChallenge.create({ date: new Date().toISOString().slice(0, 10), answerWord: 'BRAVE' });
         const attempt = await call('/api/brainbites?__brainbitesRoute=heatword%2Fattempts', { body: { round: 0 }, cookie: session });
         assert.equal(attempt.data.ranked, true);
-        const win = await call('/api/heatword/guess', {
-            body: { attemptId: attempt.data.id, guess: 'BRAVE', expectedGuesses: 0 }, cookie: session
+        const win = await call('/api/heatword/complete', {
+            method: 'PUT', body: { attemptId: attempt.data.id, guesses: ['BRAVE'], timeSeconds: 1 }, cookie: session
         });
         assert.equal(win.data.won, true);
         const analytics = await call('/api/brainbites?__brainbitesRoute=heatword%2Fanalytics', { cookie: session });
