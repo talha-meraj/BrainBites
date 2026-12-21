@@ -34,6 +34,7 @@ export default function Help({ onClose, onRegister }) {
                 <summary>Daily Crosswords</summary>
                 <p>Use the Across and Down clues to fill every open square. Letters where answers cross must satisfy both clues.</p>
                 <p>Mini, Midi and Large crosswords have 5×5, 7×7 and 11×11 grids. Each size gets a new daily puzzle at local midnight.</p>
+                <p>Our generated crosswords use vocabulary and definitions from WordNet and the Crossword Nexus Collaborative Word List. <a href="/crossword-data-licenses.txt" target="_blank" rel="noreferrer">Data credits and licenses</a>.</p>
             </details>
             <details>
                 <summary>Saved results and analytics</summary>

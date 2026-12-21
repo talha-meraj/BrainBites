@@ -9,6 +9,7 @@ BrainBites is a daily puzzle website built with React, Vite, Express, and MongoD
 ## Key Features
 
 - **Heatword:** Daily Heatword resets at local midnight. The server hashes each date with the BrainBites site salt and a private server key, then saves the selected word when the first round starts. A word already scheduled for the date takes precedence. Daily guesses are graded in the browser, and the completed round is sent to the server. Infinite Heatword offers unlimited rounds in the browser without saving results.
+- **Daily Crosswords:** Mini (5×5), Midi (7×7), and Large (11×11) crosswords each rotate through 1,000 unique puzzles, for a total of 3,000. The generated grids use the WordNet 3.0 lexical database and the MIT-licensed Crossword Nexus Collaborative Word List. See the [data credits and licenses](public/crossword-data-licenses.txt).
 - **Puzzle Library & Archive:** Published puzzle catalog with search, category filtering, and interactive archive games.
 - **Daily Heatword Analytics:** Signed-in players can view their attempts, wins, fastest solve, and guess distribution.
 - **Authentication & RBAC:** HTTP-only cookie + JWT session authentication, password reset via email, opt-in daily reminders, and role-based access control (`Guest`, `Player`, `Creator`, `Administrator`).

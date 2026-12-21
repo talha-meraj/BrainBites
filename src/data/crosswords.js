@@ -1,5 +1,6 @@
 import dailyMiniCrosswords from './dailyMiniCrosswords.js';
 import { dailyMidiCrosswords, dailyLargeCrosswords } from './dailyLargerCrosswords.js';
+import generatedCrosswords from './generatedCrosswords.json' with { type: 'json' };
 
 function buildCrossword(title, rows, clues) {
     const size = rows.length;
@@ -38,10 +39,24 @@ export const dailyCrosswordSizes = {
     large: { title: 'Large Crossword', size: 11, screen: 'daily-crossword-large' },
 };
 
-const dailyPuzzles = { mini: dailyMiniCrosswords, midi: dailyMidiCrosswords, large: dailyLargeCrosswords };
-const dailyCrosswordIds = Object.fromEntries(Object.entries(dailyPuzzles).map(([size, puzzles]) => [size, Object.keys(puzzles)]));
+const originalDailyPuzzles = { mini: dailyMiniCrosswords, midi: dailyMidiCrosswords, large: dailyLargeCrosswords };
+const originalDailyIds = Object.fromEntries(Object.entries(originalDailyPuzzles).map(([size, puzzles]) => [size, Object.keys(puzzles)]));
+const generatedDailyPuzzles = Object.fromEntries(Object.entries(dailyCrosswordSizes).map(([size, { size: width }]) => [
+    size,
+    Object.fromEntries(generatedCrosswords.puzzles[width].map((rows, index) => [
+        `daily-${size}-generated-${String(index + 1).padStart(3, '0')}`, { rows, clues: generatedCrosswords.clues }
+    ]))
+]));
+const dailyPuzzles = Object.fromEntries(Object.keys(dailyCrosswordSizes).map(size => [
+    size, { ...originalDailyPuzzles[size], ...generatedDailyPuzzles[size] }
+]));
 const dailySalt = 'talhamarwan';
 const dayMs = 86_400_000;
+// Keep the rotation that was in use before the cycle reset on December 21, 2026.
+const rotationReferenceDay = Date.parse('2026-12-20') / dayMs;
+// Introduce the expanded pool after the last day in the original schedule.
+const expansionDay = Date.parse('2026-12-22') / dayMs;
+const expandedRotations = new Map();
 
 async function hashDate(date) {
     const saltedDate = new TextEncoder().encode(`${date}:${dailySalt}`);
@@ -49,24 +64,44 @@ async function hashDate(date) {
     return new DataView(hash);
 }
 
-export async function getDailyCrosswordId(date, size = 'mini') {
+async function getOriginalDailyCrosswordId(date, size) {
     const day = Math.floor(Date.parse(date) / dayMs);
-    const ids = dailyCrosswordIds[size];
+    const ids = originalDailyIds[size];
     const hashOffset = Object.keys(dailyCrosswordSizes).indexOf(size) * 4;
     const cycleLength = ids.length;
-    const cycleStart = Math.floor(day / cycleLength) * cycleLength;
-    const parity = Math.abs(day % 2);
+    const cycleDay = day - Math.floor(day / cycleLength) * cycleLength;
+    const referenceStart = Math.floor(rotationReferenceDay / cycleLength) * cycleLength;
+    const parity = cycleDay % 2;
     const pool = ids.filter((_, index) => index % 2 === parity);
 
-    // Alternate disjoint pools and hash each date into the remaining puzzles for this cycle.
-    // This serves every puzzle once per cycle and avoids repeats across consecutive dates.
+    // Reuse the same salted permutation for every cycle, so a puzzle can only
+    // repeat after every other puzzle of the same size has appeared.
     let selected;
-    for (let current = cycleStart + parity; current <= day; current += 2) {
-        const currentDate = new Date(current * dayMs).toISOString().slice(0, 10);
-        const index = (await hashDate(currentDate)).getUint32(hashOffset) % pool.length;
+    for (let offset = parity; offset <= cycleDay; offset += 2) {
+        const referenceDate = new Date((referenceStart + offset) * dayMs).toISOString().slice(0, 10);
+        const index = (await hashDate(referenceDate)).getUint32(hashOffset) % pool.length;
         [selected] = pool.splice(index, 1);
     }
     return selected;
+}
+
+async function buildExpandedRotation(size) {
+    const previousCount = originalDailyIds[size].length;
+    const originalSequence = await Promise.all(Array.from({ length: previousCount }, (_, offset) => {
+        const date = new Date((expansionDay - previousCount + offset) * dayMs).toISOString().slice(0, 10);
+        return getOriginalDailyCrosswordId(date, size);
+    }));
+    return [...originalSequence, ...Object.keys(generatedDailyPuzzles[size])];
+}
+
+export async function getDailyCrosswordId(date, size = 'mini') {
+    const day = Math.floor(Date.parse(date) / dayMs);
+    if (day < expansionDay) return getOriginalDailyCrosswordId(date, size);
+
+    if (!expandedRotations.has(size)) expandedRotations.set(size, buildExpandedRotation(size));
+    const rotation = await expandedRotations.get(size);
+    const offset = day - expansionDay + originalDailyIds[size].length;
+    return rotation[offset % rotation.length];
 }
 
 export async function getDailyCrosswordIds(date) {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import test from 'node:test';
 import mongoose from 'mongoose';
@@ -33,22 +33,28 @@ test('Daily Heatword hashes the site salt and date into a stable word and avoids
     assert.deepEqual(dates.map(date => heatwordAnswer(date, seed)), ['QUIET', 'DELTA', 'WHEAT']);
 });
 
-test('Daily Crosswords use salted SHA-256 dates and rotate complete puzzles for all sizes', async () => {
-    const dates = Array.from({ length: 48 }, (_, day) => new Date(day * 86_400_000).toISOString().slice(0, 10));
+test('Daily Crosswords repeat a complete salted rotation for all sizes', async () => {
+    const largestPool = Math.max(...Object.keys(dailyCrosswordSizes).map(type =>
+        Object.keys(crosswords).filter(id => id.startsWith(`daily-${type}-`)).length));
+    const dates = Array.from({ length: largestPool * 2 + 1 }, (_, day) => new Date(Date.UTC(2026, 11, 10 + day)).toISOString().slice(0, 10));
     const dailyIds = await Promise.all(dates.map(date => getDailyCrosswordIds(date)));
-    const firstHash = createHash('sha256').update('1970-01-01:talhamarwan').digest();
     assert.deepEqual(await Promise.all(['2026-12-18', '2026-12-19', '2026-12-20'].map(date => getDailyCrosswordId(date))),
         ['daily-mini-stone', 'daily-mini-brave', 'daily-mini-earth']);
-    for (const [offset, [type, { size }]] of Object.entries(dailyCrosswordSizes).entries()) {
+    assert.deepEqual(await Promise.all(['2026-12-19', '2026-12-20', '2026-12-21'].map(date => getDailyCrosswordId(date, 'large'))),
+        ['daily-large-art', 'daily-large-weather', 'daily-large-music']);
+    const firstExpandedDay = await getDailyCrosswordIds('2026-12-22');
+    assert.ok(Object.values(firstExpandedDay).every(id => id.includes('-generated-')));
+    for (const [type, { size }] of Object.entries(dailyCrosswordSizes)) {
         const ids = dailyIds.map(daily => daily[type]);
         const pool = Object.keys(crosswords).filter(id => id.startsWith(`daily-${type}-`));
-        const firstPool = pool.filter((_, index) => index % 2 === 0);
-        assert.equal(ids[0], firstPool[firstHash.readUInt32BE(offset * 4) % firstPool.length]);
-        for (let start = 0; start < ids.length; start += pool.length) {
+        assert.equal(pool.length, 1000, type);
+        assert.equal(new Set(pool.map(id => crosswords[id].solution.join(''))).size, pool.length, type);
+        for (let start = 0; start <= ids.length - pool.length; start++) {
             assert.equal(new Set(ids.slice(start, start + pool.length)).size, pool.length);
         }
         for (const [index, id] of ids.entries()) {
             const puzzle = crosswords[id];
+            if (index >= pool.length) assert.equal(id, ids[index - pool.length]);
             assert.notEqual(id, ids[index - 1]);
             if (index) assert.notEqual(puzzle.solution.map(letter => letter === '#').join(''),
                 crosswords[ids[index - 1]].solution.map(letter => letter === '#').join(''));
@@ -70,6 +76,60 @@ test('Daily Crosswords use salted SHA-256 dates and rotate complete puzzles for 
     const beforeIds = await getDailyCrosswordIds(before);
     const afterIds = await getDailyCrosswordIds(after);
     for (const size of Object.keys(dailyCrosswordSizes)) assert.notEqual(beforeIds[size], afterIds[size]);
+});
+
+test('Generated crosswords have unique fills, complete clues and connected entries', () => {
+    const grids = new Set();
+    const answerSets = new Set();
+    for (const [type, { size }] of Object.entries(dailyCrosswordSizes)) {
+        const puzzles = Object.entries(crosswords).filter(([id]) => id.startsWith(`daily-${type}-generated-`));
+        assert.equal(puzzles.length, type === 'mini' ? 984 : 988);
+        for (const [id, puzzle] of puzzles) {
+            const grid = puzzle.solution.join('');
+            assert.equal(grid.length, size * size, id);
+            assert.match(grid, /^[A-Z#]+$/, id);
+            assert.ok(!grids.has(grid), id);
+            grids.add(grid);
+
+            const answers = puzzle.entries.map(entry => entry.cells.map(cell => puzzle.solution[cell]).join(''));
+            const answerSet = [...answers].sort().join(':');
+            assert.equal(new Set(answers).size, answers.length, id);
+            assert.ok(!answerSets.has(answerSet), id);
+            answerSets.add(answerSet);
+            assert.ok(puzzle.entries.every(entry => entry.cells.length >= 3 && typeof entry.clue === 'string' && entry.clue.trim()), id);
+            assert.equal(new Set(puzzle.entries.map(entry => entry.clue)).size, puzzle.entries.length, id);
+            for (const [index, entry] of puzzle.entries.entries()) {
+                assert.ok(!new RegExp(`\\b${answers[index]}\\b`, 'i').test(entry.clue), id);
+            }
+
+            const memberships = new Map();
+            for (const entry of puzzle.entries) {
+                for (const cell of entry.cells) {
+                    if (!memberships.has(cell)) memberships.set(cell, []);
+                    memberships.get(cell).push(entry);
+                }
+            }
+            const openCells = puzzle.solution.filter(letter => letter !== '#').length;
+            assert.equal(memberships.size, openCells, id);
+            const intersections = [...memberships.values()].filter(entries => entries.length === 2).length;
+            if (type === 'mini') assert.equal(intersections, openCells, id);
+            if (type === 'midi') {
+                assert.ok(puzzle.entries.length >= 8 && openCells >= 27 && intersections >= 8, id);
+            }
+            if (type === 'large') {
+                assert.ok(puzzle.entries.length >= 13 && openCells >= 70 && intersections >= 20, id);
+            }
+
+            const visited = new Set([puzzle.entries[0]]);
+            for (const entry of visited) {
+                for (const cell of entry.cells) {
+                    for (const intersecting of memberships.get(cell)) visited.add(intersecting);
+                }
+            }
+            assert.equal(visited.size, puzzle.entries.length, id);
+        }
+    }
+    assert.equal(grids.size, 2960);
 });
 
 test('production requires HTTPS and limits proxy trust to loopback', () => {
