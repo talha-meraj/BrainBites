@@ -2,6 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { requestJson } from './api';
 import { dailyCrosswordSizes, getDailyCrosswordIds } from './data/crosswords';
 
+function heatwordResult(attempt) {
+    return {
+        timeSeconds: attempt.timeSeconds,
+        guessesUsed: attempt.guesses.length,
+        won: attempt.won,
+        guessColors: attempt.guesses.map(({ colors }) => colors)
+    };
+}
+
 function dailyClock(now = new Date()) {
     const month = String(now.getMonth() + 1).padStart(2, '0');
     const day = String(now.getDate()).padStart(2, '0');
@@ -114,7 +123,10 @@ export default function useDailyCompletions(playerId) {
             .then((completion) => {
                 if (controller.signal.aborted) return;
                 if (completion.heatword && completion.heatwordDate === date) {
-                    update(heatwordKey, storedHeatword, previous => ({ ...previous, heatword: completion.heatword }));
+                    update(heatwordKey, storedHeatword, previous => ({
+                        ...previous, heatword: completion.heatword,
+                        heatwordAttempt: previous.heatwordAttempt?.finished ? previous.heatwordAttempt : undefined
+                    }));
                 }
                 if (completion.date === date) {
                     for (const [size, result] of Object.entries(completion.crosswords ?? { mini: completion.crossword })) {
@@ -158,20 +170,34 @@ export default function useDailyCompletions(playerId) {
         return () => controller.abort();
     }, [playerId, date, timeZone, sync, pendingMini, pendingMidi, pendingLarge, crosswordKeys, storedCrosswords, update]);
 
-    const recordHeatword = useCallback((attempt) => {
+    const recordHeatword = useCallback((attempt, submit = false) => {
         if (attempt.date !== date || Boolean(playerId) !== attempt.ranked) return;
-        update(heatwordKey, storedHeatword, previous => {
-            const attemptId = playerId ? undefined : attempt.id;
-            const result = attempt.finished && !previous.heatword?.guessColors ? {
-                timeSeconds: attempt.timeSeconds,
-                guessesUsed: attempt.guesses.length,
-                won: attempt.won,
-                guessColors: attempt.guesses.map(({ colors }) => colors)
-            } : previous.heatword;
-            if (previous.heatwordAttemptId === attemptId && previous.heatword === result) return previous;
-            return { ...previous, heatword: result, heatwordAttemptId: attemptId };
-        });
+        update(heatwordKey, storedHeatword, previous => ({
+            ...previous,
+            heatwordAttemptId: playerId ? undefined : attempt.id,
+            heatwordAttempt: attempt,
+            heatword: attempt.finished ? heatwordResult(attempt) : previous.heatword,
+            pendingHeatword: submit && attempt.finished ? attempt : undefined
+        }));
     }, [playerId, date, heatwordKey, storedHeatword, update]);
+
+    const { pendingHeatword } = heatword;
+    useEffect(() => {
+        if (!pendingHeatword) return;
+        const controller = new AbortController();
+        requestJson('/heatword/complete', {
+            method: 'PUT', signal: controller.signal,
+            body: {
+                attemptId: pendingHeatword.id,
+                guesses: pendingHeatword.guesses.map(({ word }) => word),
+                timeSeconds: pendingHeatword.timeSeconds,
+                timeZone
+            }
+        }).then(attempt => {
+            if (!controller.signal.aborted) recordHeatword(attempt);
+        }).catch(() => { /* Keep the completed round for the next visit or reconnection. */ });
+        return () => controller.abort();
+    }, [pendingHeatword, timeZone, sync, recordHeatword]);
 
     const recordCrossword = (size, timeSeconds, grid) => {
         const key = crosswordKeys[size];
@@ -184,6 +210,8 @@ export default function useDailyCompletions(playerId) {
     return {
         date, heatwordDate: date, timeZone, crosswordIds, crosswordLoadError, guestAttemptId: heatword.heatwordAttemptId,
         heatword: heatword.heatword,
+        heatwordAttempt: heatword.heatwordAttempt,
+        heatwordPending: Boolean(pendingHeatword),
         crosswords: Object.fromEntries(Object.entries(crosswordResults).map(([size, result]) => [size, result.crossword])),
         recordHeatword, recordCrossword
     };

@@ -120,22 +120,21 @@ function HeatwordShare({ result, allowSolution = false, children }) {
   </div>;
 }
 
-export default function Heatword({ setScreen, playerId, playerName, infinite = false, timeZone, puzzleDate, completion, guestAttemptId, onAttempt }) {
-  const [attempt, setAttempt] = useState(() => infinite ? infiniteAttempt() : null);
+export default function Heatword({ setScreen, playerId, playerName, infinite = false, timeZone, puzzleDate, completion, guestAttemptId, savedAttempt, pendingResult, onAttempt }) {
+  const [localAttempt, setLocalAttempt] = useState(() => infinite ? infiniteAttempt() : null);
+  const attempt = infinite ? localAttempt : savedAttempt;
   const [reload, setReload] = useState(0);
   const dailyAttemptId = useRef(guestAttemptId);
   const guestResultOnly = !infinite && !playerId && !guestAttemptId && Boolean(completion);
   const title = infinite ? 'Infinite Heatword' : 'Daily Heatword';
   const [guess, setGuess] = useState('');
   const { maxGuesses = heatwordMaxGuesses, guesses = [], won = false, finished = false, answer: revealedAnswer } = attempt ?? {};
-  const [submitting, setSubmitting] = useState(false);
   const [reveal, setReveal] = useState(null);
   const inputLock = useRef(false);
   const cancelReveal = useRef(null);
-  const submissionController = useRef(null);
   const revealing = reveal !== null;
   const roundComplete = finished && !revealing;
-  const keyboardDisabled = !attempt || finished || submitting || revealing;
+  const keyboardDisabled = !attempt || finished || revealing;
   const [message, setMessage] = useState('');
   const [showHelp, setShowHelp] = useState(false);
   const [showAnalytics, setShowAnalytics] = useState(false);
@@ -207,26 +206,22 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
 
   useEffect(() => () => {
     cancelReveal.current?.();
-    submissionController.current?.abort();
   }, []);
 
   useEffect(() => {
-    if (infinite || guestResultOnly) return;
+    if (infinite || guestResultOnly || attempt) return;
     const controller = new AbortController();
     requestJson('/heatword/attempts', {
       method: 'POST', body: { timeZone, attemptId: dailyAttemptId.current }, signal: controller.signal
     }).then((data) => {
       if (controller.signal.aborted) return;
+      if (data.date !== puzzleDate || !data.solution) throw new Error('Unable to load today’s puzzle. Reload to try again.');
       dailyAttemptId.current = data.id;
-      setAttempt(data);
+      onAttempt(data);
     })
       .catch((error) => { if (!controller.signal.aborted) setMessage(error.message); });
     return () => controller.abort();
-  }, [infinite, reload, guestResultOnly, timeZone]);
-
-  useEffect(() => {
-    if (!infinite && attempt) onAttempt(attempt);
-  }, [infinite, attempt, onAttempt]);
+  }, [infinite, reload, guestResultOnly, timeZone, attempt, puzzleDate, onAttempt]);
 
   const showRoundSummary = (result) => {
     if (!result.finished) return;
@@ -239,7 +234,8 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
   const applyGuessResult = (result) => {
     const matchesGuess = result.guesses.at(-1)?.word === guess;
     const newGuess = matchesGuess && result.guesses.length > guesses.length;
-    setAttempt(result);
+    if (infinite) setLocalAttempt(result);
+    else onAttempt(result, true);
     setGuess('');
     setMessage('');
 
@@ -265,7 +261,7 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
     if (matchesGuess) showRoundSummary(result);
   };
 
-  const submit = async () => {
+  const submit = () => {
     if (!attempt || finished || inputLock.current) return;
     if (guess.length !== 5) {
       setMessage('Enter five letters to submit your guess.');
@@ -273,41 +269,18 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
     }
     inputLock.current = true;
 
-    if (infinite) {
-      const wonRound = guess === attempt.solution;
-      const nextGuesses = [...guesses, { word: guess, colors: gradeGuess(guess, attempt.solution) }];
-      const finishedRound = wonRound || nextGuesses.length === maxGuesses;
-      const result = {
-        ...attempt,
-        guesses: nextGuesses,
-        won: wonRound,
-        finished: finishedRound,
-        answer: finishedRound ? attempt.solution : null,
-        timeSeconds: finishedRound ? elapsedSeconds() : null
-      };
-      applyGuessResult(result);
-      return;
-    }
-
-    const controller = new AbortController();
-    submissionController.current = controller;
-    setSubmitting(true);
-    try {
-      const data = await requestJson('/heatword/guess', {
-        method: 'POST',
-        body: { guess, attemptId: attempt.id, expectedGuesses: guesses.length, timeZone },
-        signal: controller.signal,
-      });
-      if (!controller.signal.aborted) applyGuessResult(data);
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        inputLock.current = false;
-        setMessage(error.message);
-      }
-    } finally {
-      if (!controller.signal.aborted) setSubmitting(false);
-      if (submissionController.current === controller) submissionController.current = null;
-    }
+    const wonRound = guess === attempt.solution;
+    const nextGuesses = [...guesses, { word: guess, colors: gradeGuess(guess, attempt.solution) }];
+    const finishedRound = wonRound || nextGuesses.length === maxGuesses;
+    const roundSeconds = infinite ? elapsedSeconds() : Math.max(1, Math.round((Date.now() - Date.parse(attempt.startedAt)) / 1000));
+    applyGuessResult({
+      ...attempt,
+      guesses: nextGuesses,
+      won: wonRound,
+      finished: finishedRound,
+      answer: finishedRound ? attempt.solution : null,
+      timeSeconds: finishedRound ? roundSeconds : null
+    });
   };
 
   const input = (letter) => {
@@ -321,7 +294,7 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
   };
   const nextInfinitePuzzle = () => {
     if (inputLock.current) return;
-    setAttempt((previous) => infiniteAttempt(previous.solution));
+    setLocalAttempt((previous) => infiniteAttempt(previous.solution));
     setGuess('');
     setMessage('');
     setLossSummary(null);
@@ -433,7 +406,8 @@ export default function Heatword({ setScreen, playerId, playerName, infinite = f
             ))}
           </div>)}
         </div>
-        <div className={styles.status} role="status">{revealing ? 'Revealing guess…' : submitting ? 'Checking guess…' : finished ? won ? `Solved in ${guesses.length} ${guesses.length === 1 ? 'guess' : 'guesses'}!` : `Out of guesses. The word was ${revealedAnswer}.` : message || (attempt ? `Guess ${guesses.length + 1} of ${maxGuesses}` : 'Loading puzzle…')}</div>
+        <div className={styles.status} role="status">{revealing ? 'Revealing guess…' : finished ? won ? `Solved in ${guesses.length} ${guesses.length === 1 ? 'guess' : 'guesses'}!` : `Out of guesses. The word was ${revealedAnswer}.` : message || (attempt ? `Guess ${guesses.length + 1} of ${maxGuesses}` : 'Loading puzzle…')}</div>
+        {roundComplete && pendingResult && <p role="status">Result saved on this device. Waiting to sync with the server.</p>}
         {shareActions && <div className={styles.resultActions}>{shareActions}</div>}
         <div className={styles.keyboard} aria-label="On-screen keyboard" onClick={(event) => {
           // Pointer users can resume typing without Enter activating the last clicked key.

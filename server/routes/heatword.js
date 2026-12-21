@@ -82,11 +82,14 @@ function viewAttempt(attempt) {
         won: attempt.won,
         finished,
         timeSeconds: attemptTime(attempt),
+        startedAt: attempt.startedAt,
+        solution: attempt.answer,
         answer: finished ? attempt.answer : null
     };
 }
 
 router.post('/attempts', rateLimit(40, 60_000), authenticateOptional, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
     const { round = 0, timeZone, attemptId } = req.body ?? {};
     if (round !== 0) return res.status(400).json({ error: 'Play Infinite Heatword in the browser.' });
     const now = new Date();
@@ -122,6 +125,41 @@ router.post('/attempts', rateLimit(40, 60_000), authenticateOptional, async (req
         if (!attempt) throw error;
         return res.json(viewAttempt(attempt));
     }
+});
+
+router.put('/complete', rateLimit(40, 60_000), authenticateOptional, async (req, res) => {
+    const { attemptId, guesses, timeZone, timeSeconds } = req.body ?? {};
+    if (!validAttemptId(attemptId) || !Array.isArray(guesses) || guesses.length < 1 || guesses.length > 6 ||
+        !guesses.every(word => typeof word === 'string' && /^[A-Z]{5}$/.test(word)) ||
+        !Number.isSafeInteger(timeSeconds) || timeSeconds < 1) {
+        return res.status(400).json({ error: 'Provide a completed Heatword round and a valid play time.' });
+    }
+    const now = new Date();
+    const date = heatwordDate(timeZone, now);
+    if (!date) return res.status(400).json({ error: 'Invalid time zone.' });
+    const filter = { _id: attemptId, date, userId: req.user?.id ?? null };
+    if (!req.user) filter.expiresAt = { $gt: now };
+    const attempt = await HeatwordAttempt.findOne(filter).lean();
+    if (!attempt) return res.status(404).json({ error: 'This daily Heatword attempt expired.' });
+    if (attempt.finishedAt) return res.json(viewAttempt(attempt));
+
+    const correctIndex = guesses.indexOf(attempt.answer);
+    const won = correctIndex === guesses.length - 1;
+    if (guesses.length > attempt.maxGuesses || (correctIndex !== -1 && !won) ||
+        (!won && guesses.length !== attempt.maxGuesses) ||
+        !attempt.guesses.every((word, index) => guesses[index] === word)) {
+        return res.status(400).json({ error: 'The guesses must describe a completed daily Heatword round.' });
+    }
+
+    const finishedAt = new Date(attempt.startedAt.getTime() + Math.min(timeSeconds * 1000, now - attempt.startedAt));
+    const updated = await HeatwordAttempt.findOneAndUpdate(
+        { ...filter, finishedAt: { $exists: false }, guesses: attempt.guesses },
+        { $set: { guesses, won, finishedAt } },
+        { returnDocument: 'after' }
+    );
+    const current = updated ?? await HeatwordAttempt.findOne(filter);
+    if (!current?.finishedAt) return res.status(409).json({ error: 'The attempt changed. Reopen today’s puzzle to continue.' });
+    return res.json(viewAttempt(current));
 });
 
 router.post('/guess', rateLimit(90, 60_000), authenticateOptional, async (req, res) => {

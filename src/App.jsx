@@ -266,6 +266,8 @@ export default function App() {
                         playerName={user?.username}
                         puzzleDate={dailyCompletions.heatwordDate}
                         completion={dailyCompletions.heatword}
+                        savedAttempt={dailyCompletions.heatwordAttempt}
+                        pendingResult={dailyCompletions.heatwordPending}
                         guestAttemptId={dailyCompletions.guestAttemptId}
                         onAttempt={dailyCompletions.recordHeatword}
                     />

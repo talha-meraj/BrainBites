@@ -195,6 +195,8 @@ test('launch API flows against a fresh local MongoDB database', async () => {
         const { data: attempt } = await call('/heatword/attempts', { method: 'POST', cookie: player, body: { round: 0 } });
         assert.equal(attempt.ranked, true);
         assert.equal(attempt.answer, null);
+        assert.equal(attempt.solution, 'STONE');
+        assert.ok(attempt.startedAt);
         assert.equal((await HeatwordAttempt.findById(attempt.id).lean()).expiresAt, undefined);
         assert.deepEqual((await call('/heatword/analytics', { cookie: player })).data.attempts, []);
         const { data: firstGuess } = await call('/heatword/guess', { method: 'POST', cookie: player,
@@ -207,9 +209,13 @@ test('launch API flows against a fresh local MongoDB database', async () => {
         const { data: resumed } = await call('/heatword/attempts', { method: 'POST', cookie: player, body: { round: 0 } });
         assert.equal(resumed.id, attempt.id);
         assert.equal(resumed.guesses.length, 1);
-        const { data: win } = await call('/heatword/guess', { method: 'POST', cookie: player,
-            body: { attemptId: attempt.id, guess: 'STONE', expectedGuesses: 1 } });
+        const winningSubmission = { attemptId: attempt.id, guesses: ['OXNXS', 'STONE'], timeSeconds: 1 };
+        await call('/heatword/complete', { method: 'PUT', cookie: creator, body: winningSubmission, status: 404 });
+        await call('/heatword/complete', { method: 'PUT', cookie: player,
+            body: { ...winningSubmission, guesses: ['OTHER', 'STONE'] }, status: 400 });
+        const { data: win } = await call('/heatword/complete', { method: 'PUT', cookie: player, body: winningSubmission });
         assert.equal(win.won, true);
+        assert.deepEqual((await call('/heatword/complete', { method: 'PUT', cookie: player, body: winningSubmission })).data, win);
         assert.ok(win.timeSeconds >= 1);
         assert.equal(win.date, today);
         const { data: dailyAfter } = await call('/daily-completions', { cookie: player });
@@ -222,12 +228,13 @@ test('launch API flows against a fresh local MongoDB database', async () => {
         assert.deepEqual((await call('/daily-completions', { cookie: creator })).data, dailyBefore);
 
         const { data: creatorAttempt } = await call('/heatword/attempts', { method: 'POST', cookie: creator, body: {} });
-        const creatorGuess = (guess, expectedGuesses) => call('/heatword/guess', { method: 'POST', cookie: creator,
-            body: { attemptId: creatorAttempt.id, guess, expectedGuesses } });
-        await creatorGuess('AAAAA', 0);
-        await creatorGuess('BBBBB', 1);
+        const creatorComplete = (guesses, status = 200) => call('/heatword/complete', { method: 'PUT', cookie: creator,
+            body: { attemptId: creatorAttempt.id, guesses, timeSeconds: 1 }, status });
+        await creatorComplete(['AAAAA', 'BBBBB'], 400);
+        await creatorComplete(['STONE', 'AAAAA'], 400);
+        assert.deepEqual((await HeatwordAttempt.findById(creatorAttempt.id).lean()).guesses, []);
         assert.equal((await call('/daily-completions', { cookie: creator })).data.heatword, null);
-        const { data: loss } = await creatorGuess('CCCCC', 2);
+        const { data: loss } = await creatorComplete(['AAAAA', 'BBBBB', 'CCCCC']);
         assert.equal(loss.finished, true);
         assert.equal(loss.won, false);
         const { data: creatorResults } = await call('/daily-completions', { cookie: creator });
@@ -270,8 +277,8 @@ test('launch API flows against a fresh local MongoDB database', async () => {
         const { data: localAttempt } = await call('/heatword/attempts', { method: 'POST', body: { timeZone }, cookie: player });
         assert.equal(localAttempt.date, localDate);
         assert.notEqual(localAttempt.id, attempt.id);
-        const localGuess = { attemptId: localAttempt.id, guess: localAnswer, expectedGuesses: 0, timeZone };
-        await call('/heatword/guess', { method: 'POST', body: localGuess, cookie: player });
+        const localGuess = { attemptId: localAttempt.id, guesses: [localAnswer], timeSeconds: 1, timeZone };
+        await call('/heatword/complete', { method: 'PUT', body: localGuess, cookie: player });
         const { data: localResults } = await call(`/daily-completions${localQuery}`, { cookie: player });
         assert.equal(localResults.date, localDate);
         assert.equal(localResults.heatwordDate, localDate);
