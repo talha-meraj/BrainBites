@@ -76,10 +76,10 @@ BrainBites is a full-stack daily puzzle website with saved results, Daily Heatwo
 ### 5.1 State & Routing (`src/App.jsx`)
 
 `App.jsx` manages:
-- `screen` — active view key (`home`, `login`, `register`, `archive`, `archive-game`, `heatword`, `daily-crossword`, `player-dashboard`, `creator-*`, `admin-*`). Help opens in a dialog over the current view.
-- `user` / `role` — synchronized with `GET /api/auth/me` on mount and refreshed on workspace transitions.
+- `route` — the current page parsed from the browser URL using `src/navigation.js`. Navigation updates browser history, and Back, Forward, and refresh restore the requested screen. Help opens in a dialog over the current view.
+- `user` / `role` — synchronized with `GET /api/auth/me` on mount, focus, and periodic refresh. Protected routes wait for session verification and redirect unauthenticated visitors to sign in. Each workspace requires its assigned role.
 - `theme` — `light` or `dark`, persisted in `localStorage` under `bb_theme` and applied via `data-theme` on `document.documentElement`.
-- `selectedPuzzle` — identifier passed from `Archive` to `ArchiveGame`.
+- Archived puzzle identifiers are part of the `/archive/:puzzleId` path. Daily games have stable routes such as `/heatword` and `/crossword/mini`.
 
 ### 5.2 Key Screen Components (`src/components/sections/`)
 

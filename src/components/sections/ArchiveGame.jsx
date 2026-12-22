@@ -153,8 +153,10 @@ function WrittenPuzzle({ puzzle }) {
 }
 
 export default function ArchiveGame({ puzzleId, setScreen, playerId, daily = false, completion, onComplete }) {
-    const crossword = crosswords[puzzleId];
-    const initialType = gameNames[puzzleId] ? puzzleId : 'teaser';
+    const crossword = (daily || !puzzleId?.startsWith('daily-')) && Object.hasOwn(crosswords, puzzleId)
+        ? crosswords[puzzleId] : undefined;
+    const hasFallback = Object.hasOwn(gameNames, puzzleId);
+    const initialType = hasFallback ? puzzleId : 'teaser';
     const [puzzleData, setPuzzleData] = useState(null);
     const [loadError, setLoadError] = useState('');
 
@@ -167,9 +169,8 @@ export default function ArchiveGame({ puzzleId, setScreen, playerId, daily = fal
         return () => controller.abort();
     }, [puzzleId, crossword]);
 
-    const resolvedType = gameNames[puzzleData?.slug] ? puzzleData.slug : puzzleData?.type || initialType;
-    const type = gameNames[resolvedType] ? resolvedType : initialType;
-    const hasFallback = Boolean(gameNames[puzzleId]);
+    const resolvedType = Object.hasOwn(gameNames, puzzleData?.slug) ? puzzleData.slug : puzzleData?.type || initialType;
+    const type = Object.hasOwn(gameNames, resolvedType) ? resolvedType : initialType;
     const title = crossword?.title || puzzleData?.title || (hasFallback ? gameNames[type] : 'Puzzle');
 
     const { questions, words, symbols } = puzzleData?.content ?? {};

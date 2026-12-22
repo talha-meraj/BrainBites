@@ -44,6 +44,7 @@ export default function Navbar({
     const menuButton = useRef(null);
     const drawer = useRef(null);
     const closeButton = useRef(null);
+    useEffect(() => setMenuOpen(false), [currentScreen]);
     useEffect(() => {
         if (!menuOpen) return;
         const trigger = menuButton.current;
@@ -82,7 +83,7 @@ export default function Navbar({
         ? [...PLAY_LINKS, { id: workspaceHome, ...workspaceTab }]
         : PLAY_LINKS;
     const dailyScreens = ['heatword', 'heatword-infinite', ...Object.values(dailyCrosswordSizes).map(({ screen }) => screen)];
-    const activeScreen = dailyScreens.includes(currentScreen) ? 'home' : currentScreen;
+    const activeScreen = dailyScreens.includes(currentScreen) ? 'home' : currentScreen === 'archive-game' ? 'archive' : currentScreen;
     const activeLink = workspaceTab && workspaceScreens.includes(currentScreen) ? workspaceHome : activeScreen;
 
     const handleNavClick = (link, event) => {

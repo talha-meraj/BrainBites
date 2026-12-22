@@ -8,6 +8,7 @@ import connectDB from './config/db.js';
 import readConfig from './config/env.js';
 import migrateWorkspaceRecords from './config/workspaceMigration.js';
 import { startReminders } from './services/mail.js';
+import { screenPaths } from '../src/navigation.js';
 
 dotenv.config();
 
@@ -29,6 +30,7 @@ const startServer = async () => {
     if (config.production) {
         app.use('/assets', express.static(`${dist}assets`, { immutable: true, maxAge: '1y', index: false }));
         app.use(express.static(dist, { index: 'index.html' }));
+        app.get([...Object.values(screenPaths), '/archive/:puzzleId'], (_req, res) => res.sendFile(`${dist}index.html`));
     }
     const server = tls ? createServer(tls, app) : app;
     const listener = server.listen(config.port, config.host);

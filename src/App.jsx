@@ -13,15 +13,10 @@ import Heatword from './components/sections/Heatword';
 import WorkspaceDemo from './components/sections/WorkspaceDemo';
 import useDailyCompletions from './useDailyCompletions';
 import { dailyCrosswordSizes } from './data/crosswords';
+import { routeFromLocation, routeUrl, screenAfterLogin, workspaceRedirect, workspaces, workspaceScreens } from './navigation.js';
 
-const workspaces = {
-    Administrator: ['admin-overview', 'admin-users', 'admin-puzzles'],
-    Creator: ['creator-overview', 'creator-puzzles', 'creator-editor', 'creator-feedback'],
-    Player: ['player-dashboard'],
-    Guest: []
-};
-const workspaceScreens = new Set(Object.values(workspaces).flat());
-const resetTokenFromLocation = () => new URLSearchParams(window.location.hash.slice(1)).get('reset') || '';
+const gameScreens = new Set(['heatword', 'heatword-infinite', 'archive-game',
+    ...Object.values(dailyCrosswordSizes).map(({ screen }) => screen)]);
 
 /**
  * BrainBites Root Application Component
@@ -33,44 +28,62 @@ export default function App() {
         return localStorage.getItem('bb_theme') || 'light';
     });
 
-    // Current active screen
-    const [resetToken, setResetToken] = useState(resetTokenFromLocation);
-    const [screen, setScreen] = useState(resetToken ? 'password-recovery' : 'home');
+    const [route, setRoute] = useState(() => routeFromLocation(window.location));
     const [showHelp, setShowHelp] = useState(false);
     const helpTrigger = useRef(null);
     const [accountNotice, setAccountNotice] = useState('');
-    const [selectedPuzzle, setSelectedPuzzle] = useState(null);
 
     const [session, setSession] = useState(null);
+    const [sessionStatus, setSessionStatus] = useState('loading');
     const [logoutError, setLogoutError] = useState('');
     const sessionCheck = useRef(null);
     const user = session?.user;
     const dailyCompletions = useDailyCompletions(user?.id);
     const signedIn = Boolean(user);
     const allowedWorkspace = workspaces[user?.role] ?? [];
-    const currentScreen = workspaceScreens.has(screen) && !allowedWorkspace.includes(screen)
-        ? allowedWorkspace[0] ?? 'home'
-        : screen;
+    const redirect = workspaceRedirect(route.screen, user?.role, sessionStatus);
+    const redirectScreen = redirect?.screen;
+    const redirectReturnTo = redirect?.returnTo;
+    const waitingForSession = (workspaceScreens.has(route.screen) && sessionStatus !== 'ready') ||
+        (gameScreens.has(route.screen) && sessionStatus === 'loading');
+    const currentScreen = waitingForSession || redirectScreen ? null : route.screen;
+    const resetToken = route.resetToken ?? '';
     const dailyCrosswordSize = Object.keys(dailyCrosswordSizes).find(size => dailyCrosswordSizes[size].screen === currentScreen);
     const dailyCrosswordId = dailyCompletions.crosswordIds?.[dailyCrosswordSize];
 
-    useEffect(() => {
-        if (currentScreen !== screen) setScreen(currentScreen);
-    }, [currentScreen, screen]);
+    const setScreen = useCallback((screen, options = {}) => {
+        const url = routeUrl(screen, options);
+        const { pathname, search, hash } = window.location;
+        if (url !== pathname + search + hash) {
+            if (options.replace) window.history.replaceState(null, '', url);
+            else {
+                window.history.pushState(null, '', url);
+                window.scrollTo(0, 0);
+            }
+        }
+        setRoute(routeFromLocation(window.location));
+        setShowHelp(false);
+    }, []);
 
     useEffect(() => {
-        const openResetLink = () => {
-            const token = resetTokenFromLocation();
-            setResetToken(token);
-            if (token) setScreen('password-recovery');
+        if (redirectScreen) setScreen(redirectScreen, { replace: true, returnTo: redirectReturnTo });
+    }, [redirectScreen, redirectReturnTo, setScreen]);
+
+    useEffect(() => {
+        const readLocation = () => {
+            setRoute(routeFromLocation(window.location));
+            setShowHelp(false);
         };
-        window.addEventListener('hashchange', openResetLink);
-        return () => window.removeEventListener('hashchange', openResetLink);
+        window.addEventListener('popstate', readLocation);
+        window.addEventListener('hashchange', readLocation);
+        return () => {
+            window.removeEventListener('popstate', readLocation);
+            window.removeEventListener('hashchange', readLocation);
+        };
     }, []);
 
     const playArchivedPuzzle = (puzzleId) => {
-        setSelectedPuzzle(puzzleId);
-        setScreen('archive-game');
+        setScreen('archive-game', { puzzleId });
     };
 
     const openHelp = (trigger) => {
@@ -91,13 +104,25 @@ export default function App() {
         try {
             const response = await apiFetch('/auth/me', { signal: controller.signal, cache: 'no-store' });
             if (response.status === 401 || response.status === 403) {
-                if (!controller.signal.aborted) setSession(null);
+                if (!controller.signal.aborted) {
+                    setSession(null);
+                    setSessionStatus('ready');
+                }
             } else if (response.ok) {
                 const data = await response.json();
-                if (!controller.signal.aborted) setSession(data);
+                if (!controller.signal.aborted) {
+                    setSession(data);
+                    setSessionStatus('ready');
+                }
+            } else {
+                throw new Error(`Session verification failed (${response.status}).`);
             }
         } catch (error) {
-            if (!controller.signal.aborted) console.error('Session refresh error:', error);
+            if (!controller.signal.aborted) {
+                setSession(previous => previous?.expiresAt && Date.parse(previous.expiresAt) <= Date.now() ? null : previous);
+                setSessionStatus(previous => previous === 'ready' ? previous : 'unavailable');
+                console.error('Session refresh error:', error);
+            }
         } finally {
             if (sessionCheck.current === controller) sessionCheck.current = null;
         }
@@ -109,9 +134,11 @@ export default function App() {
         };
         refreshSession();
         window.addEventListener('focus', refreshWhenVisible);
+        window.addEventListener('pageshow', refreshWhenVisible);
         document.addEventListener('visibilitychange', refreshWhenVisible);
         return () => {
             window.removeEventListener('focus', refreshWhenVisible);
+            window.removeEventListener('pageshow', refreshWhenVisible);
             document.removeEventListener('visibilitychange', refreshWhenVisible);
             sessionCheck.current?.abort();
         };
@@ -150,15 +177,17 @@ export default function App() {
         setLogoutError('');
         setAccountNotice('');
         setSession(newSession);
-        setScreen(workspaces[newSession.user.role]?.[0] ?? 'home');
+        setSessionStatus('ready');
+        const location = routeFromLocation(window.location);
+        if (location.screen === 'login') {
+            setScreen(screenAfterLogin(newSession.user.role, location.returnTo), { replace: true });
+        }
     };
 
     const exitPasswordRecovery = (notice = '') => {
-        if (resetToken) window.history.replaceState(null, '', window.location.pathname + window.location.search);
-        setResetToken('');
         setAccountNotice(notice);
         if (notice) refreshSession();
-        setScreen('login');
+        setScreen('login', { replace: Boolean(resetToken) });
     };
 
     // Log out through the backend and clear the authenticated UI state
@@ -174,7 +203,8 @@ export default function App() {
 
             sessionCheck.current?.abort();
             setSession(null);
-            setScreen('home');
+            setSessionStatus('ready');
+            setScreen('home', { replace: true });
         } catch (error) {
             console.error('Logout error:', error);
             setLogoutError('Unable to log out. Please try again.');
@@ -187,6 +217,10 @@ export default function App() {
             <a
                 className="skip-link"
                 href="#main-content"
+                onClick={(event) => {
+                    event.preventDefault();
+                    document.getElementById('main-content')?.focus();
+                }}
                 style={{
                     position: 'fixed',
                     top: '-80px',
@@ -212,6 +246,12 @@ export default function App() {
             <main id="main-content" tabIndex={-1}>
                 {logoutError && <p role="alert">{logoutError}</p>}
                 {accountNotice && currentScreen === 'login' && <p role="status">{accountNotice}</p>}
+                {!currentScreen && (sessionStatus === 'unavailable' ? (
+                    <div role="status">Unable to verify your session. <button type="button" onClick={refreshSession}>Try again</button></div>
+                ) : <p role="status">Checking your session…</p>)}
+                {currentScreen === 'not-found' && (
+                    <div><h1>Page not found</h1><button type="button" onClick={() => setScreen('home')}>Back to home</button></div>
+                )}
 
                 {currentScreen === 'home' && (
                     <Home setScreen={setScreen} dailyCompletions={dailyCompletions} />
@@ -238,8 +278,8 @@ export default function App() {
 
                 {currentScreen === 'archive-game' && (
                     <ArchiveGame
-                        key={selectedPuzzle}
-                        puzzleId={selectedPuzzle}
+                        key={route.puzzleId}
+                        puzzleId={route.puzzleId}
                         setScreen={setScreen}
                         playerId={user?.id}
                     />

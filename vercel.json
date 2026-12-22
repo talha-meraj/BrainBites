@@ -4,7 +4,20 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/api/:__brainbitesRoute*", "destination": "/api/brainbites" }
+    { "source": "/api/:__brainbitesRoute*", "destination": "/api/brainbites" },
+    { "source": "/heatword", "destination": "/index.html" },
+    { "source": "/heatword/infinite", "destination": "/index.html" },
+    { "source": "/crossword/:size", "destination": "/index.html" },
+    { "source": "/archive", "destination": "/index.html" },
+    { "source": "/archive/:puzzleId", "destination": "/index.html" },
+    { "source": "/login", "destination": "/index.html" },
+    { "source": "/register", "destination": "/index.html" },
+    { "source": "/password-recovery", "destination": "/index.html" },
+    { "source": "/admin", "destination": "/index.html" },
+    { "source": "/admin/:section", "destination": "/index.html" },
+    { "source": "/creator", "destination": "/index.html" },
+    { "source": "/creator/:section", "destination": "/index.html" },
+    { "source": "/player", "destination": "/index.html" }
   ],
   "headers": [
     {

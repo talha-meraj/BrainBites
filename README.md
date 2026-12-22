@@ -96,7 +96,7 @@ Before starting, set `NODE_ENV=production`, `APP_PUBLIC_URL` to the public HTTPS
 
 ### Vercel
 
-Import the repository root as a Vite project and select Node.js 24. `vercel.json` builds the frontend into `dist` and routes `/api/*` to the Express function on the same HTTPS origin. Vercel manages the certificate.
+Import the repository root as a Vite project and select Node.js 24. `vercel.json` builds the frontend into `dist`, serves the application on direct page URLs, and routes `/api/*` to the Express function on the same HTTPS origin. Vercel manages the certificate.
 
 Set `MONGODB_URI` to a MongoDB server that the function can reach, and set a persistent random `JWT_SECRET` of at least 32 bytes. Configure these separately for Production and Preview, with a separate preview database. Keep Vercel system environment variables enabled so the function can select the right HTTPS URL. `APP_PUBLIC_URL` can override that URL, such as for password-reset links on a custom domain. If using account recovery, configure `SMTP_URL` and `SMTP_FROM` for that environment.
 
